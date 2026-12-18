@@ -1,0 +1,93 @@
+# Relay Tugas Video Antar-Muse (hemat token)
+
+Fitur tambahan di fork ini: Muse utama (koordinator) melempar tugas
+generate video ke akun Muse lain saat limit generate-nya habis, lewat
+obrolan grup yang sudah ada di aplikasi. Koordinator tetap yang
+mengirim video final ke user lewat Telegram.
+
+## Kenapa hemat token
+
+Di grup tidak ada obrolan bebas. Satu tugas = satu baris JSON pendek
+(`JOB {...}`) + lampiran still. Balasan worker = satu baris JSON
+(`REPLY {...}`). Tidak ada diskusi bolak-balik kecuali gagal.
+
+## Alur
+
+1. Koordinator membuat job (`src/video-jobs/protocol.ts`): id, niche,
+   produk, still, prompt, aturan singkat, status `queued`.
+2. `pickWorker()` (`src/video-jobs/select.ts`) memilih akun Muse yang
+   login dengan sisa kuota terbesar (dari sinkronisasi kuota aplikasi).
+   Akun yang kuotanya penuh atau sudah pernah mencoba job ini dilewati.
+3. Job diposting ke grup "Tim Video Affiliate" dengan still terlampir,
+   worker yang ditunjuk membalas `claim`, generate video, lalu membalas
+   `done` + file hasil. Bila kena limit, worker membalas `limit` dan
+   job otomatis antre lagi untuk akun berikutnya (failover).
+4. Koordinator menjalankan intake:
+   `node scripts/video-coordinator.mjs --queue jobs.json`
+   Script mengompres hasil ke 720x1280 (~2-4MB, tanpa audio), mengirim
+   via helper Telegram yang sudah ada, mencatat `message_id`, dan
+   menandai job `delivered`. Job yang sudah terkirim tidak pernah
+   dikirim ulang.
+
+## Setup (sekali saja, oleh user)
+
+1. Install aplikasi dari fork ini (build Tauri seperti upstream).
+2. Tambahkan akun-akun Muse lain milik user di aplikasi dan login
+   masing-masing (isolasi sesi per akun sudah disediakan aplikasi).
+3. Buat grup berisi akun koordinator + akun worker.
+4. Pastikan sinkronisasi kuota tiap akun terbaca, supaya pemilihan
+   worker akurat.
+
+## Sudah terhubung (increment 2)
+
+- `src/video-jobs/relay.ts` terhubung ke UI grup (`src/main.ts`):
+  antrean job persisten di aplikasi, balasan `REPLY` dari pesan grup
+  dipindai otomatis tiap render, lampiran video pada pesan `done`
+  diambil sebagai file hasil.
+- API koordinator di aplikasi (konsol/devtools atau jembatan berikutnya):
+  `window.videoJobs.dispatch(groupId, {id, niche, product, still, prompt, rules})`
+  memilih worker Muse anggota grup dengan sisa kuota terbesar lalu
+  memposting baris `JOB {...}` hanya ke worker itu;
+  `window.videoJobs.redispatch(groupId, jobId)` untuk failover setelah
+  balasan `limit`; `window.videoJobs.intake()` daftar job done siap kirim.
+- Intake koordinator (`scripts/video-coordinator.mjs`) menerima
+  `resultFile` berupa URL media grup: diunduh ke folder `intake/`
+  di samping file antrean, lalu dikompres dan dikirim ke Telegram.
+
+## Build aplikasi
+
+VM Linux koordinator tidak punya Rust/Android SDK/webkit2gtk, jadi
+installer native tidak dibuild di sana; frontend terverifikasi build
+(`npm ci --ignore-scripts && npm run build`, output `dist/`).
+Installer Windows (NSIS), macOS (DMG), Android (APK), iOS (IPA unsigned)
+dibuild oleh workflow GitHub Actions yang sudah ada di repo
+(`.github/workflows/release.yml`): push fork ini ke GitHub user,
+lalu jalankan workflow "Build installers" (workflow_dispatch,
+Android pilih debug bila belum punya keystore release) atau push tag
+`v*`. Alternatif cepat tanpa build: unduh rilis resmi upstream
+v0.5.0 dari halaman Releases repo asal — tapi rilis itu BELUM berisi
+relay video-job fork ini.
+
+## Tes pertama (setelah install)
+
+1. Tambahkan akun-akun Muse worker, login masing-masing.
+2. Buat grup "Tim Video Affiliate" berisi akun-akun worker itu.
+3. Pastikan kuota tiap akun terbaca di aplikasi.
+4. Dispatch 1 job tes (still 1 produk) ke grup; worker membalas
+   `REPLY claim`, generate, lalu `REPLY done` + lampiran video.
+5. Ekspor antrean job done ke `jobs.json` di mesin koordinator,
+   jalankan `node scripts/video-coordinator.mjs --queue jobs.json`
+   — video terkompres terkirim ke Telegram, message_id tercatat.
+
+## Batasan yang masih ada
+
+- Command grup native hanya mengirim teks: still dirujuk lewat field
+  `still` (path/URL), belum terlampir biner bersama pesan JOB.
+- Dispatch masih lewat `window.videoJobs` (belum ada tombol UI khusus
+  dan belum ada jembatan otomatis dari Muse koordinator di VM ke
+  aplikasi di perangkat user).
+- Belum dites dengan akun Muse asli; perilaku worker membalas format
+  REPLY persis perlu dibuktikan di tes pertama.
+
+Kredit: proyek asli ldjx7/multi-agent-account-manager, terjemahan
+Indonesia mukhlish20/multi-agent-account-manager, lisensi Apache-2.0.

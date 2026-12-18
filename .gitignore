@@ -23,3 +23,7 @@ promo-video/
 
 src-tauri/binaries
 local.properties
+
+# video-job relay runtime
+intake/
+*.maam

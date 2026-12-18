@@ -1,6 +1,15 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { escapeHtml, getLanguage, setLanguage, t, tHtml } from "./i18n";
+import {
+  createAndDispatch,
+  dispatchJobToGroup,
+  intakeManifest,
+  loadJobs,
+  saveJobs,
+  scanGroupReplies,
+} from "./video-jobs/relay";
+import type { VideoJob } from "./video-jobs/protocol";
 import "./styles.css";
 import type {
   AccountKey,
@@ -976,6 +985,42 @@ systemDarkQuery.addEventListener("change", () => {
 });
 
 let snapshot: ManagerSnapshot | null = null;
+// Relay video-job antar-Muse: antrean persisten + API untuk koordinator.
+let videoJobs: VideoJob[] = loadJobs();
+function scanVideoJobReplies(): void {
+  if (!snapshot || videoJobs.length === 0) return;
+  for (const group of snapshot.groupChats) {
+    const res = scanGroupReplies(group, videoJobs);
+    if (res.changed) {
+      videoJobs = res.jobs;
+      saveJobs(videoJobs);
+    }
+  }
+}
+(window as unknown as Record<string, unknown>).videoJobs = {
+  list: () => videoJobs,
+  intake: () => intakeManifest(videoJobs),
+  dispatch: async (groupId: string, input: Parameters<typeof createAndDispatch>[3]) => {
+    if (!snapshot) throw new Error("snapshot belum siap");
+    const res = await createAndDispatch(invoke, snapshot, groupId, input);
+    if (res) {
+      videoJobs = [...videoJobs.filter((j) => j.id !== res.job.id), res.job];
+      saveJobs(videoJobs);
+    }
+    return res;
+  },
+  redispatch: async (groupId: string, jobId: string) => {
+    if (!snapshot) throw new Error("snapshot belum siap");
+    const job = videoJobs.find((j) => j.id === jobId);
+    if (!job) throw new Error(`job tidak ditemukan: ${jobId}`);
+    const res = await dispatchJobToGroup(invoke, snapshot, groupId, job);
+    if (res) {
+      videoJobs = videoJobs.map((j) => (j.id === jobId ? res.job : j));
+      saveJobs(videoJobs);
+    }
+    return res;
+  },
+};
 let modal: ModalMode = { kind: "none" };
 let optimisticSwitching: AccountKey | null = null;
 let busy = false;
@@ -9014,6 +9059,7 @@ function renderGroupRightStage(state: ManagerSnapshot): string {
 }
 
 function render(): void {
+  scanVideoJobReplies();
   const root = document.querySelector<HTMLElement>("#app");
   if (!root || !snapshot) return;
   saveChatMessageScrollPositions();

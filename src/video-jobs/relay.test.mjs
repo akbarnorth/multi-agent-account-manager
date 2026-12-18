@@ -1,0 +1,47 @@
+// Tes relay: dispatch memilih worker kuota terbesar, scan REPLY + media, failover.
+import assert from "node:assert";
+import { makeJob } from "./protocol.ts";
+import { dispatchJobToGroup, extractReplies, scanGroupReplies } from "./relay.ts";
+
+const acc = (uuid, quotaPercent) => ({
+  providerId: "muse", uuid, alias: uuid, quotaPercent, authState: "authenticated",
+});
+const group = {
+  id: "g1", name: "Tim Video", members: [
+    { providerId: "muse", uuid: "w1" }, { providerId: "muse", uuid: "w2" },
+  ], messages: [],
+};
+const snapshot = { accounts: [acc("w1", 90), acc("w2", 20)], groupChats: [group] };
+const calls = [];
+const invoke = async (cmd, args) => { calls.push([cmd, args]); return {}; };
+
+const job = makeJob({ id: "j1", niche: "gelang", product: "Rantai Gold", still: "still.jpg", prompt: "goyang", rules: ["9:16"] });
+const res = await dispatchJobToGroup(invoke, snapshot, "g1", job);
+assert.equal(res.workerUuid, "w2"); // kuota terpakai terkecil
+assert.equal(calls[0][0], "send_group_message");
+assert.deepEqual(calls[0][1].targetMembers, [{ providerId: "muse", uuid: "w2" }]);
+assert.ok(calls[0][1].content.startsWith("JOB {"));
+
+// REPLY done tanpa file -> ambil lampiran video pesan
+group.messages = [{
+  id: "m1", role: "assistant", sender: null, senderName: "w2", createdAtMs: 1, status: "done",
+  targets: [], error: null,
+  content: 'siap\nREPLY {"v":1,"kind":"done","id":"j1","by":"w2","file":""}',
+  media: [{ kind: "video", url: "https://cdn.example/v.mp4", mimeType: "video/mp4" }],
+}];
+let scan = scanGroupReplies(group, [res.job]);
+assert.equal(scan.jobs[0].status, "done");
+assert.equal(scan.jobs[0].resultFile, "https://cdn.example/v.mp4");
+assert.equal(scan.completed.length, 1);
+// idempoten
+scan = scanGroupReplies(group, scan.jobs);
+assert.equal(scan.completed.length, 0);
+
+// limit -> antre lagi, dispatch berikutnya ke akun lain
+group.messages = [{ ...group.messages[0], content: 'REPLY {"v":1,"kind":"limit","id":"j1","by":"w2"}', media: [] }];
+scan = scanGroupReplies(group, [res.job]);
+assert.equal(scan.jobs[0].status, "queued");
+const res2 = await dispatchJobToGroup(invoke, snapshot, "g1", scan.jobs[0]);
+assert.equal(res2.workerUuid, "w1");
+assert.equal(extractReplies("x\nREPLY {bad}\nREPLY {\"v\":1,\"kind\":\"claim\",\"id\":\"j1\",\"by\":\"w1\"}").length, 1);
+console.log("relay.test: semua lolos");
