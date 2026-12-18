@@ -23103,7 +23103,9 @@ impl SessionManager {
           Some(format!("{header}\n\n[{}]\n{clipped}", att.filename))
         }
       }
-      None => stage_instruction.map(ToString::to_string),
+      // Lampiran biner (foto still) tidak di-inline ke prompt; byte-nya
+      // diupload terpisah lewat proto_attachments di bawah.
+      Some(_) | None => stage_instruction.map(ToString::to_string),
     };
 
     let Some((_, _, prompt, fingerprint)) = self
