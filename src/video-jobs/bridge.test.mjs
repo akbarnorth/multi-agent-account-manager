@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { GitHubQueueClient, mergeLocalIntoQueue, parseQueue, pendingDispatch, textToB64 } from "./bridge.ts";
+import { GitHubQueueClient, markQueueDispatched, mergeLocalIntoQueue, parseQueue, pendingDispatch, textToB64 } from "./bridge.ts";
 const job = (id, status, extra = {}) => ({ v: 1, kind: "video_job", id, niche: "gelang",
   product: id, still: "", prompt: "p", rules: [], status, assignee: null, attempts: [],
   resultFile: null, telegramMessageId: null, createdAtMs: 1, updatedAtMs: 1,
@@ -31,4 +31,29 @@ function windowFetch() {
 const client = new GitHubQueueClient(
   { token: "t", repo: "o/r", groupId: "g" }, windowFetch);
 assert.equal(await client.getFile("queue/jobs.json"), null);
+// duplikat dispatch: assignee terisi walau dispatchedAtMs null (writeback
+// lama gagal) -> tidak didispatch ulang; begitu juga id tercatat lokal.
+const qDup = { v: 1, jobs: [job("tes-001", "queued", { assignee: "w1" }),
+  job("x", "queued"), job("y", "queued")] };
+assert.deepEqual(pendingDispatch(qDup, new Map(), new Set(["x"])).map((j) => j.id), ["y"]);
+assert.deepEqual(pendingDispatch(qDup, new Map([["y", "claimed"]])).map((j) => j.id), ["x"]);
+// markQueueDispatched: status claimed + dispatchedAtMs + assignee
+const qMarked = markQueueDispatched(qDup, "y", "w2", "https://s/y.jpg", 12345);
+const y = qMarked.jobs.find((j) => j.id === "y");
+assert.equal(y.status, "claimed");
+assert.equal(y.dispatchedAtMs, 12345);
+assert.equal(y.assignee, "w2");
+assert.deepEqual(pendingDispatch(qMarked, new Map()).map((j) => j.id), ["x"]); // y claimed, tes-001 ada assignee
+// merge tidak menghapus dispatchedAtMs; assignee tanpa dispatchedAtMs di-backfill
+const mDup = mergeLocalIntoQueue(qDup, [job("tes-001", "claimed", { assignee: "w1", updatedAtMs: 99 })]);
+assert.equal(mDup.queue.jobs[0].dispatchedAtMs, 99);
+const mKeep = mergeLocalIntoQueue(qMarked, [job("y", "claimed", { assignee: "w2", updatedAtMs: 20000 })]);
+assert.equal(mKeep.queue.jobs.find((j) => j.id === "y").dispatchedAtMs, 12345);
+// limit/failover: lokal queued tanpa assignee -> dispatchedAtMs dibersihkan
+const mLimit = mergeLocalIntoQueue(qMarked,
+  [job("y", "queued", { assignee: null, attempts: ["w2"], updatedAtMs: 30000 })]);
+const yLimit = mLimit.queue.jobs.find((j) => j.id === "y");
+assert.equal(yLimit.status, "queued");
+assert.equal(yLimit.dispatchedAtMs, null);
+assert.deepEqual(pendingDispatch(mLimit.queue, new Map()).map((j) => j.id), ["x", "y"]);
 console.log("bridge.test OK");

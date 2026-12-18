@@ -10,7 +10,7 @@ import {
   scanGroupReplies,
 } from "./video-jobs/relay";
 import type { VideoJob } from "./video-jobs/protocol";
-import { GitHubQueueClient, loadBridgeConfig, mergeLocalIntoQueue, parseQueue, pendingDispatch, saveBridgeConfig } from "./video-jobs/bridge";
+import { GitHubQueueClient, loadBridgeConfig, loadDispatchedIds, markDispatched, markQueueDispatched, mergeLocalIntoQueue, parseQueue, pendingDispatch, saveBridgeConfig, unmarkDispatched } from "./video-jobs/bridge";
 import { collectGalleryVideos } from "./video-jobs/gallery";
 import "./styles.css";
 import type {
@@ -996,6 +996,9 @@ function scanVideoJobReplies(): void {
     if (res.changed) {
       videoJobs = res.jobs;
       saveJobs(videoJobs);
+      // limit/failover: job antre lagi -> boleh didispatch ke worker lain
+      for (const j of videoJobs)
+        if (j.status === "queued" && !j.assignee) unmarkDispatched(j.id);
     }
   }
 }
@@ -1053,7 +1056,7 @@ async function bridgeTick(): Promise<void> {
     let queue = parseQueue(file.text);
     // 1) dispatch job queued baru ke grup worker
     const localStatus = new Map(videoJobs.map((j) => [j.id, j.status]));
-    const pending = pendingDispatch(queue, localStatus);
+    const pending = pendingDispatch(queue, localStatus, loadDispatchedIds());
     if (pending.length) setBridgeStatus(`dispatch ${pending.length} job ke grup…`);
     for (const job of pending) {
       let stillRef = job.still;
@@ -1074,8 +1077,16 @@ async function bridgeTick(): Promise<void> {
       if (res) {
         videoJobs = [...videoJobs.filter((j) => j.id !== job.id), res.job];
         saveJobs(videoJobs);
-        queue = { v: 1, jobs: queue.jobs.map((q) => q.id === job.id
-          ? { ...q, dispatchedAtMs: Date.now(), assignee: res.workerUuid, still: stillRef } : q) };
+        // Catat persisten SEBELUM writeback: walau PUT queue gagal, tick
+        // berikutnya tidak memposting JOB yang sama lagi ke grup.
+        markDispatched(job.id);
+        queue = markQueueDispatched(queue, job.id, res.workerUuid, stillRef);
+        // Tulis balik status claimed/dispatchedAtMs SEKARANG juga, jangan
+        // menunggu akhir tick (kegagalan di langkah lain tidak boleh
+        // membatalkan pencatatan dispatch ini).
+        const fresh = await client.getFile("queue/jobs.json");
+        if (fresh) await client.putText("queue/jobs.json",
+          JSON.stringify(queue, null, 1), `bridge: dispatch ${job.id}`, fresh.sha);
         setBridgeStatus(`job ${job.id} terkirim ke ${res.workerAlias}, menunggu hasil…`);
       } else {
         setBridgeStatus(`job ${job.id} belum ada worker eligible (semua limit/sudah coba)`);
@@ -1096,10 +1107,11 @@ async function bridgeTick(): Promise<void> {
     }
     // 3) tulis balik status (claim/limit/fail/done) bila berubah
     const merged = mergeLocalIntoQueue(queue, videoJobs);
-    const finalText = JSON.stringify(merged.queue, null, 1);
-    if (finalText !== file.text.trim() && JSON.stringify(queue) !== JSON.stringify(parseQueue(file.text)) || merged.changed) {
-      const fresh = await client.getFile("queue/jobs.json");
-      if (fresh) await client.putText("queue/jobs.json", finalText, "bridge: update status job", fresh.sha);
+    queue = merged.queue;
+    const finalText = JSON.stringify(queue, null, 1);
+    const current = await client.getFile("queue/jobs.json");
+    if (current && JSON.stringify(parseQueue(current.text)) !== JSON.stringify(queue)) {
+      await client.putText("queue/jobs.json", finalText, "bridge: update status job", current.sha);
     }
     const counts = queue.jobs.map((j) => `${j.id}:${j.status}`).join(", ") || "antrean kosong";
     if (!pending.length) setBridgeStatus(`aktif, antrean: ${counts}`);

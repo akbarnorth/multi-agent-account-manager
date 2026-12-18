@@ -71,8 +71,12 @@ export async function dispatchJobToGroup(
   const target: AccountKey = { providerId: "muse", uuid: worker.uuid };
   const assigned: VideoJob = {
     ...job,
-    status: "queued",
+    // Langsung claimed (bukan queued): job yang sudah terposting ke grup
+    // tidak boleh dianggap menunggu dispatch lagi di tick berikutnya.
+    status: "claimed",
     assignee: worker.uuid,
+    attempts: job.attempts.includes(worker.uuid)
+      ? job.attempts : [...job.attempts, worker.uuid],
     updatedAtMs: Date.now(),
   };
   await invoke("send_group_message", {

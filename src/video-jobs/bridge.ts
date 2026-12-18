@@ -56,12 +56,52 @@ export function parseQueue(text: string): QueueFile {
 export function pendingDispatch(
   queue: QueueFile,
   local: Set<string> | Map<string, string>,
+  dispatchedIds: Set<string> = new Set(),
 ): BridgeJob[] {
   return queue.jobs.filter((j) => {
-    if (j.status !== "queued" || j.dispatchedAtMs) return false;
+    // Sudah pernah terkirim ke grup (assignee/dispatchedAtMs terisi, atau
+    // tercatat di penyimpanan lokal aplikasi) -> JANGAN posting ulang,
+    // walau status queue masih "queued" dan writeback sebelumnya gagal.
+    if (j.status !== "queued" || j.dispatchedAtMs || j.assignee) return false;
+    if (dispatchedIds.has(j.id)) return false;
     const localStatus = local instanceof Map ? local.get(j.id) : undefined;
-    return localStatus !== "done" && localStatus !== "delivered";
+    return localStatus !== "claimed" && localStatus !== "generating"
+      && localStatus !== "done" && localStatus !== "delivered";
   });
+}
+
+const DISPATCHED_KEY = "maam.videoBridge.dispatched.v1";
+/** Id job yang sudah pernah diposting ke grup oleh aplikasi ini (persisten). */
+export function loadDispatchedIds(): Set<string> {
+  try {
+    const raw = localStorage.getItem(DISPATCHED_KEY);
+    const parsed = raw ? (JSON.parse(raw) as string[]) : [];
+    return new Set(Array.isArray(parsed) ? parsed : []);
+  } catch { return new Set(); }
+}
+export function markDispatched(id: string): void {
+  try {
+    const ids = loadDispatchedIds();
+    ids.add(id);
+    localStorage.setItem(DISPATCHED_KEY, JSON.stringify([...ids]));
+  } catch { /* abaikan */ }
+}
+export function unmarkDispatched(id: string): void {
+  try {
+    const ids = loadDispatchedIds();
+    ids.delete(id);
+    localStorage.setItem(DISPATCHED_KEY, JSON.stringify([...ids]));
+  } catch { /* abaikan */ }
+}
+
+/** Tandai job sudah terkirim ke worker: status claimed + dispatchedAtMs. */
+export function markQueueDispatched(
+  queue: QueueFile, id: string, workerUuid: string, still: string, nowMs = Date.now(),
+): QueueFile {
+  return { v: 1, jobs: queue.jobs.map((q) => q.id === id
+    ? { ...q, status: "claimed" as const, dispatchedAtMs: nowMs,
+        assignee: workerUuid, still, updatedAtMs: nowMs }
+    : q) };
 }
 
 /** Gabungkan status lokal (hasil scan REPLY grup) ke queue untuk ditulis balik. */
@@ -73,6 +113,14 @@ export function mergeLocalIntoQueue(queue: QueueFile, local: VideoJob[]): { queu
     if (!l || q.status === "delivered") return q;
     const next: BridgeJob = { ...q, status: l.status, assignee: l.assignee,
       attempts: l.attempts, updatedAtMs: Math.max(q.updatedAtMs, l.updatedAtMs) };
+    // dispatchedAtMs tidak boleh hilang/berkurang saat merge; job yang sudah
+    // punya assignee tapi dispatchedAtMs kosong (writeback lama gagal)
+    // di-backfill supaya tidak didispatch ulang.
+    if (l.status === "queued" && !l.assignee && q.status === "claimed") {
+      next.dispatchedAtMs = null; // limit/failover: boleh dispatch ke worker lain
+    } else if (!next.dispatchedAtMs && (next.assignee || l.status === "claimed")) {
+      next.dispatchedAtMs = l.updatedAtMs;
+    }
     if (l.status === "done" && q.resultFile?.startsWith("results/")) next.resultFile = q.resultFile;
     else if (l.resultFile && q.status !== "done") next.resultFile = l.resultFile;
     if (JSON.stringify(next) !== JSON.stringify(q)) changed = true;
