@@ -1,4 +1,17 @@
-// Pemilihan akun worker berdasarkan sisa kuota + failover saat limit.
+// Pemilihan akun worker: rotasi adil + sisa kuota + failover saat limit.
+//
+// Bug lama: pickWorker stateless dan hanya mengurutkan kuota. Kuota akun
+// sering tidak diketahui (semua dianggap 50) atau belum tersinkron ulang
+// selama satu batch, jadi sort stabil selalu mengembalikan kandidat
+// pertama yang sama — 18 job satu batch numpuk ke satu worker.
+//
+// Sekarang urutan prioritasnya:
+//   1. in-flight (job claimed yang belum selesai) paling sedikit,
+//   2. kuota terpakai paling kecil (tidak diketahui = 50),
+//   3. least-recently-assigned (yang paling lama tidak kebagian job),
+//   4. round-robin setelah index terakhir yang ditugaskan.
+// State rotasi dipersistenkan pemanggil (localStorage di relay.ts) supaya
+// batch berikutnya melanjutkan giliran, bukan mulai dari worker pertama lagi.
 import type { AccountRecord } from "../types.ts";
 import type { VideoJob } from "./protocol.ts";
 
@@ -19,28 +32,123 @@ export function toCandidate(account: AccountRecord): WorkerCandidate {
   };
 }
 
+/** State rotasi yang dipersistenkan antar batch/sesi. */
+export interface RotationState {
+  /** Counter assignment yang terus naik; dasar least-recently-assigned. */
+  seq: number;
+  /** uuid -> seq assignment terakhirnya (tidak ada = belum pernah). */
+  lastAssignedSeq: Record<string, number>;
+  /** Worker terakhir yang ditugaskan + index-nya di daftar kandidat saat itu. */
+  lastAssignedUuid: string | null;
+  lastAssignedIndex: number;
+}
+
+export function emptyRotation(): RotationState {
+  return { seq: 0, lastAssignedSeq: {}, lastAssignedUuid: null, lastAssignedIndex: -1 };
+}
+
+/** Normalisasi state dari storage yang mungkin korup/versi lama. */
+export function parseRotation(raw: unknown): RotationState {
+  if (!raw || typeof raw !== "object") return emptyRotation();
+  const r = raw as Partial<RotationState>;
+  const lastAssignedSeq: Record<string, number> = {};
+  if (r.lastAssignedSeq && typeof r.lastAssignedSeq === "object") {
+    for (const [uuid, seq] of Object.entries(r.lastAssignedSeq)) {
+      if (typeof seq === "number" && Number.isFinite(seq)) lastAssignedSeq[uuid] = seq;
+    }
+  }
+  return {
+    seq: typeof r.seq === "number" && Number.isFinite(r.seq) ? r.seq : 0,
+    lastAssignedSeq,
+    lastAssignedUuid: typeof r.lastAssignedUuid === "string" ? r.lastAssignedUuid : null,
+    lastAssignedIndex:
+      typeof r.lastAssignedIndex === "number" && Number.isFinite(r.lastAssignedIndex)
+        ? r.lastAssignedIndex : -1,
+  };
+}
+
+/** Catat assignment ke state rotasi (mutasi + kembalikan state yang sama). */
+export function recordAssignment(
+  rotation: RotationState,
+  uuid: string,
+  index: number,
+): RotationState {
+  rotation.seq += 1;
+  rotation.lastAssignedSeq[uuid] = rotation.seq;
+  rotation.lastAssignedUuid = uuid;
+  rotation.lastAssignedIndex = index;
+  return rotation;
+}
+
+/**
+ * Hitung job in-flight per worker dari daftar job saat ini.
+ * In-flight = claimed, atau queued yang sudah punya assignee (format lama).
+ * Job duplikat (id sama dari queue + daftar lokal) dihitung sekali;
+ * kemunculan terakhir dianggap paling segar.
+ */
+export function inFlightCounts(jobs: VideoJob[]): Map<string, number> {
+  const byId = new Map<string, VideoJob>();
+  for (const job of jobs) byId.set(job.id, job);
+  const counts = new Map<string, number>();
+  for (const job of byId.values()) {
+    if (!job.assignee) continue;
+    if (job.status !== "claimed" && job.status !== "queued") continue;
+    counts.set(job.assignee, (counts.get(job.assignee) ?? 0) + 1);
+  }
+  return counts;
+}
+
+export interface PickWorkerOptions {
+  /** Job saat ini, untuk menghitung in-flight per worker. */
+  jobs?: VideoJob[];
+  /** State rotasi persisten (least-recently-assigned + round-robin). */
+  rotation?: RotationState;
+}
+
 /**
  * Pilih worker berikutnya untuk job: akun Muse yang login, belum pernah
- * mencoba job ini, dan sisa kuotanya paling besar. Akun dengan kuota
- * terpakai >= 100% dilewati. Kuota tidak diketahui dianggap 50% terpakai
- * (di tengah) agar akun yang jelas longgar tetap diprioritaskan.
+ * mencoba job ini, kuota terpakai < 100%, lalu diurutkan in-flight
+ * tersedikit -> kuota terkecil -> paling lama tidak ditugaskan ->
+ * round-robin setelah index terakhir. Tanpa jobs/rotation (pemanggil
+ * lama) perilakunya seperti dulu: kuota terkecil, kandidat pertama saat seri.
  */
 export function pickWorker(
   job: VideoJob,
   candidates: WorkerCandidate[],
   excludeUuid?: string,
+  options: PickWorkerOptions = {},
 ): WorkerCandidate | null {
-  const eligible = candidates.filter(
-    (c) =>
-      c.authOk &&
-      c.uuid !== excludeUuid &&
-      !job.attempts.includes(c.uuid) &&
-      (c.quotaUsedPercent === null || c.quotaUsedPercent < 100),
-  );
-  eligible.sort(
-    (a, b) => (a.quotaUsedPercent ?? 50) - (b.quotaUsedPercent ?? 50),
-  );
-  return eligible[0] ?? null;
+  const inFlight = options.jobs ? inFlightCounts(options.jobs) : new Map<string, number>();
+  const rotation = options.rotation ?? emptyRotation();
+  const eligible = candidates
+    .map((candidate, index) => ({ candidate, index }))
+    .filter(
+      ({ candidate: c }) =>
+        c.authOk &&
+        c.uuid !== excludeUuid &&
+        !job.attempts.includes(c.uuid) &&
+        (c.quotaUsedPercent === null || c.quotaUsedPercent < 100),
+    );
+  // Jarak round-robin dari index terakhir yang ditugaskan (wrap-around);
+  // worker terakhir sendiri jaraknya paling jauh agar giliran berpindah.
+  const roundRobinDistance = (index: number) =>
+    candidates.length === 0
+      ? 0
+      : (index - rotation.lastAssignedIndex - 1 + candidates.length) % candidates.length;
+  eligible.sort((a, b) => {
+    const byInFlight =
+      (inFlight.get(a.candidate.uuid) ?? 0) - (inFlight.get(b.candidate.uuid) ?? 0);
+    if (byInFlight !== 0) return byInFlight;
+    const byQuota =
+      (a.candidate.quotaUsedPercent ?? 50) - (b.candidate.quotaUsedPercent ?? 50);
+    if (byQuota !== 0) return byQuota;
+    const byRecency =
+      (rotation.lastAssignedSeq[a.candidate.uuid] ?? 0) -
+      (rotation.lastAssignedSeq[b.candidate.uuid] ?? 0);
+    if (byRecency !== 0) return byRecency;
+    return roundRobinDistance(a.index) - roundRobinDistance(b.index);
+  });
+  return eligible[0]?.candidate ?? null;
 }
 
 /** Job yang siap dilempar: queued dan belum ada assignee. */

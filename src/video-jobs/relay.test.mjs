@@ -44,4 +44,29 @@ assert.equal(scan.jobs[0].status, "queued");
 const res2 = await dispatchJobToGroup(invoke, snapshot, "g1", scan.jobs[0]);
 assert.equal(res2.workerUuid, "w1");
 assert.equal(extractReplies("x\nREPLY {bad}\nREPLY {\"v\":1,\"kind\":\"claim\",\"id\":\"j1\",\"by\":\"w1\"}").length, 1);
+
+// Rotasi batch: 6 job, 3 worker kuota tidak diketahui -> tiap worker 2 job,
+// bukan semua numpuk ke worker pertama (regresi batch 18 job satu assignee).
+{
+  const batchSnapshot = {
+    accounts: [acc("a1", null), acc("a2", null), acc("a3", null)],
+    groupChats: [{
+      id: "g2", name: "Batch", messages: [],
+      members: ["a1", "a2", "a3"].map((uuid) => ({ providerId: "muse", uuid })),
+    }],
+  };
+  const jobs = [];
+  let rotation;
+  const picked = [];
+  for (let i = 0; i < 6; i++) {
+    const j = makeJob({ id: `b${i}`, niche: "snack", product: `p${i}`, still: "s.jpg", prompt: "p", rules: ["9:16"] });
+    const r = await dispatchJobToGroup(invoke, batchSnapshot, "g2", j, { jobs, rotation });
+    rotation = r.rotation;
+    picked.push(r.workerUuid);
+    jobs.push(r.job);
+  }
+  assert.deepEqual(picked, ["a1", "a2", "a3", "a1", "a2", "a3"]);
+  assert.equal(rotation.lastAssignedUuid, "a3");
+  assert.equal(rotation.seq, 6);
+}
 console.log("relay.test: semua lolos");

@@ -1007,7 +1007,7 @@ function scanVideoJobReplies(): void {
   intake: () => intakeManifest(videoJobs),
   dispatch: async (groupId: string, input: Parameters<typeof createAndDispatch>[3]) => {
     if (!snapshot) throw new Error("snapshot belum siap");
-    const res = await createAndDispatch(invoke, snapshot, groupId, input);
+    const res = await createAndDispatch(invoke, snapshot, groupId, input, { jobs: videoJobs });
     if (res) {
       videoJobs = [...videoJobs.filter((j) => j.id !== res.job.id), res.job];
       saveJobs(videoJobs);
@@ -1018,7 +1018,7 @@ function scanVideoJobReplies(): void {
     if (!snapshot) throw new Error("snapshot belum siap");
     const job = videoJobs.find((j) => j.id === jobId);
     if (!job) throw new Error(`job tidak ditemukan: ${jobId}`);
-    const res = await dispatchJobToGroup(invoke, snapshot, groupId, job);
+    const res = await dispatchJobToGroup(invoke, snapshot, groupId, job, { jobs: videoJobs });
     if (res) {
       videoJobs = videoJobs.map((j) => (j.id === jobId ? res.job : j));
       saveJobs(videoJobs);
@@ -1072,8 +1072,11 @@ async function bridgeTick(): Promise<void> {
           stillRef = client.rawUrl(stillPath);
         }
       }
+      // jobs gabungan queue+lokal: in-flight worker yang baru saja
+      // ditugaskan di iterasi ini ikut terhitung, jadi job berikutnya
+      // pindah ke worker lain (bukan numpuk ke satu akun).
       const res = await dispatchJobToGroup(invoke, snapshot, cfg.groupId,
-        { ...job, still: stillRef });
+        { ...job, still: stillRef }, { jobs: [...queue.jobs, ...videoJobs] });
       if (res) {
         videoJobs = [...videoJobs.filter((j) => j.id !== job.id), res.job];
         saveJobs(videoJobs);

@@ -1,5 +1,7 @@
 // Jembatan relay video-job ke obrolan grup native aplikasi.
-// - dispatch: pilih worker Muse (kuota terbesar) di grup, posting baris
+// - dispatch: pilih worker Muse di grup secara rotasi (in-flight
+//   tersedikit, kuota terkecil, paling lama tidak ditugaskan; state
+//   rotasi persisten di localStorage), posting baris
 //   "JOB {json}" via command Tauri send_group_message, target hanya worker itu.
 //   Still dirujuk di field job.still (path/URL); lampiran biner ke grup belum
 //   didukung command native, jadi worker mengambil still dari referensi itu.
@@ -16,7 +18,14 @@ import {
   makeJob,
   type VideoJob,
 } from "./protocol.ts";
-import { pickWorker, toCandidate } from "./select.ts";
+import {
+  emptyRotation,
+  parseRotation,
+  pickWorker,
+  recordAssignment,
+  toCandidate,
+  type RotationState,
+} from "./select.ts";
 
 export type InvokeFn = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 
@@ -40,6 +49,26 @@ export function saveJobs(jobs: VideoJob[]): void {
   }
 }
 
+const ROTATION_KEY = "maam.videoJobs.rotation.v1";
+
+/** State rotasi worker persisten: batch berikutnya melanjutkan giliran. */
+export function loadRotation(): RotationState {
+  try {
+    const raw = localStorage.getItem(ROTATION_KEY);
+    return raw ? parseRotation(JSON.parse(raw)) : emptyRotation();
+  } catch {
+    return emptyRotation();
+  }
+}
+
+export function saveRotation(rotation: RotationState): void {
+  try {
+    localStorage.setItem(ROTATION_KEY, JSON.stringify(rotation));
+  } catch {
+    /* storage penuh/tidak tersedia: rotasi sesi ini tetap jalan dari memori */
+  }
+}
+
 /** Akun Muse anggota grup yang bisa jadi worker. */
 export function groupWorkerCandidates(snapshot: ManagerSnapshot, group: GroupChatRecord) {
   const memberKeys = new Set(group.members.map((m) => `${m.providerId}:${m.uuid}`));
@@ -52,21 +81,42 @@ export interface DispatchResult {
   job: VideoJob;
   workerUuid: string;
   workerAlias: string;
+  /** State rotasi setelah assignment ini (sudah dipersistenkan). */
+  rotation: RotationState;
+}
+
+export interface DispatchOptions {
+  /**
+   * Job saat ini (lokal + queue) untuk menghitung in-flight per worker.
+   * Wajib diisi pemanggil batch: tanpa ini semua job satu tick terlihat
+   * sama-sama kosong dan bisa numpuk ke worker yang sama.
+   */
+  jobs?: VideoJob[];
+  /** State rotasi bersama; default dimuat dari localStorage. */
+  rotation?: RotationState;
 }
 
 /**
  * Posting satu job ke grup, ditargetkan ke worker terpilih saja.
- * Mengembalikan null bila tidak ada worker eligible (semua limit/sudah coba).
+ * Worker dipilih rotasi adil: in-flight tersedikit, kuota terkecil,
+ * paling lama tidak ditugaskan. Mengembalikan null bila tidak ada worker
+ * eligible (semua limit/sudah coba).
  */
 export async function dispatchJobToGroup(
   invoke: InvokeFn,
   snapshot: ManagerSnapshot,
   groupId: string,
   job: VideoJob,
+  options: DispatchOptions = {},
 ): Promise<DispatchResult | null> {
   const group = snapshot.groupChats.find((g) => g.id === groupId);
   if (!group) throw new Error(`grup tidak ditemukan: ${groupId}`);
-  const worker = pickWorker(job, groupWorkerCandidates(snapshot, group));
+  const candidates = groupWorkerCandidates(snapshot, group);
+  const rotation = options.rotation ?? loadRotation();
+  const worker = pickWorker(job, candidates, undefined, {
+    jobs: options.jobs,
+    rotation,
+  });
   if (!worker) return null;
   const target: AccountKey = { providerId: "muse", uuid: worker.uuid };
   const assigned: VideoJob = {
@@ -85,7 +135,11 @@ export async function dispatchJobToGroup(
     targetMembers: [target],
     autoChannels: null,
   });
-  return { job: assigned, workerUuid: worker.uuid, workerAlias: worker.alias };
+  // Catat giliran hanya setelah pesan benar-benar terkirim, lalu persist
+  // supaya dispatch berikutnya (tick/batch/sesi lain) pindah worker.
+  recordAssignment(rotation, worker.uuid, candidates.findIndex((c) => c.uuid === worker.uuid));
+  saveRotation(rotation);
+  return { job: assigned, workerUuid: worker.uuid, workerAlias: worker.alias, rotation };
 }
 
 export async function createAndDispatch(
@@ -93,8 +147,9 @@ export async function createAndDispatch(
   snapshot: ManagerSnapshot,
   groupId: string,
   input: { id: string; niche: string; product: string; still: string; prompt: string; rules: string[] },
+  options: DispatchOptions = {},
 ): Promise<DispatchResult | null> {
-  return dispatchJobToGroup(invoke, snapshot, groupId, makeJob(input));
+  return dispatchJobToGroup(invoke, snapshot, groupId, makeJob(input), options);
 }
 
 /** Parse semua baris REPLY dalam teks pesan (worker kadang menambah teks lain). */
