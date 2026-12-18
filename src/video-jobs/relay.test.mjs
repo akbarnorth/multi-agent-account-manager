@@ -69,4 +69,20 @@ assert.equal(extractReplies("x\nREPLY {bad}\nREPLY {\"v\":1,\"kind\":\"claim\",\
   assert.equal(rotation.lastAssignedUuid, "a3");
   assert.equal(rotation.seq, 6);
 }
+// Lampiran foto still ikut terkirim di pesan JOB (worker tidak bisa buka URL)
+{
+  const att = [{ name: "j9.jpg", mimeType: "image/jpeg", dataBase64: "aGVsbG8=", size: 5 }];
+  const j9 = makeJob({ id: "j9", niche: "gelang", product: "p", still: "https://x/j9.jpg", prompt: "p", rules: ["9:16"] });
+  await dispatchJobToGroup(invoke, snapshot, "g1", j9, { attachments: att });
+  const call = calls[calls.length - 1];
+  assert.deepEqual(call[1].attachments, att);
+  assert.ok(call[1].content.startsWith("JOB {"));
+  assert.ok(call[1].content.includes("TERLAMPIR"));
+  // tanpa lampiran: attachments null, konten JOB murni
+  const j10 = makeJob({ id: "j10", niche: "gelang", product: "p", still: "s.jpg", prompt: "p", rules: [] });
+  await dispatchJobToGroup(invoke, snapshot, "g1", j10);
+  const call2 = calls[calls.length - 1];
+  assert.equal(call2[1].attachments, null);
+  assert.ok(!call2[1].content.includes("TERLAMPIR"));
+}
 console.log("relay.test: semua lolos");

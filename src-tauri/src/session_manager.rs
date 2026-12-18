@@ -2172,6 +2172,9 @@ struct GroupAttachment {
   filename: String,
   mime_type: String,
   content: String,
+  /// Isi biner (foto still dll) sebagai base64; bila terisi, `content`
+  /// diabaikan dan byte hasil decode yang dilampirkan ke chat worker.
+  data_base64: Option<String>,
 }
 
 #[cfg(desktop)]
@@ -2180,12 +2183,14 @@ fn build_group_attach_file_js(adapter: &SiteAdapterConfig, attachment: &GroupAtt
   let name_json = serde_json::to_string(&attachment.filename).unwrap_or_else(|_| "\"draft.md\"".to_string());
   let mime_json = serde_json::to_string(&attachment.mime_type).unwrap_or_else(|_| "\"text/markdown\"".to_string());
   let content_json = serde_json::to_string(&attachment.content).unwrap_or_else(|_| "\"\"".to_string());
+  let b64_json = serde_json::to_string(&attachment.data_base64).unwrap_or_else(|_| "null".to_string());
   r#"(() => {
   try {
     const adapter = __ADAPTER__;
     const fileName = __FILENAME__;
     const mimeType = __MIME__;
     const content = __CONTENT__;
+    const dataBase64 = __B64__;
 
     const isVisibleEl = (el, minW = 16, minH = 12) => {
       if (!el || !el.isConnected) return false;
@@ -2222,7 +2227,15 @@ fn build_group_attach_file_js(adapter: &SiteAdapterConfig, attachment: &GroupAtt
       composer = fb[0] || null;
     }
 
-    const file = new File([content], fileName, { type: mimeType });
+    let file;
+    if (dataBase64) {
+      const bin = atob(dataBase64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      file = new File([bytes], fileName, { type: mimeType });
+    } else {
+      file = new File([content], fileName, { type: mimeType });
+    }
     const dt = new DataTransfer();
     dt.items.add(file);
 
@@ -2230,7 +2243,9 @@ fn build_group_attach_file_js(adapter: &SiteAdapterConfig, attachment: &GroupAtt
       if (inp.disabled) return false;
       const acc = (inp.getAttribute('accept') || '').toLowerCase();
       if (acc && /(?:image|audio|video)\//.test(acc) && !/(?:\.md|\.txt|text\/|application\/|\*)/.test(acc)) {
-        return false;
+        // input khusus media hanya dipakai bila mime lampiran cocok
+        const fam = mimeType.split('/')[0];
+        if (!acc.includes(fam + '/') && !acc.includes(mimeType)) return false;
       }
       return true;
     });
@@ -2285,6 +2300,7 @@ fn build_group_attach_file_js(adapter: &SiteAdapterConfig, attachment: &GroupAtt
     .replace("__FILENAME__", &name_json)
     .replace("__MIME__", &mime_json)
     .replace("__CONTENT__", &content_json)
+    .replace("__B64__", &b64_json)
 }
 
 #[cfg(desktop)]
@@ -2323,7 +2339,9 @@ fn build_group_check_attached_js(adapter: &SiteAdapterConfig, filename: &str) ->
     const stem = fileName.toLowerCase();
     const hasName = Boolean(stem && (barText.includes(stem) || (document.body?.innerText || '').toLowerCase().includes(stem)));
     const uploading = /上传中|uploading|parsing|解析中/i.test(barText);
-    return JSON.stringify({ ready: hasName && !uploading, uploading, hasName });
+    // Lampiran gambar tampil sebagai thumbnail tanpa nama file di composer.
+    const hasPreview = Boolean(bar && bar.querySelector('img, [class*="attach" i], [class*="upload" i], [class*="preview" i]'));
+    return JSON.stringify({ ready: (hasName || hasPreview) && !uploading, uploading, hasName, hasPreview });
   } catch (err) {
     return JSON.stringify({ ready: false, error: String(err) });
   }
@@ -21461,7 +21479,18 @@ impl SessionManager {
     content: String,
     target_members: Option<Vec<AccountKey>>,
     auto_channels: Option<Vec<String>>,
+    attachments: Option<Vec<crate::protocol_client::DirectUploadAttachment>>,
   ) -> Result<ManagerSnapshot, String> {
+      // Lampiran pertama diteruskan ke turn tiap worker target (foto still
+      // job video): worker menerima foto asli di chat-nya, bukan URL.
+      let group_attachment: Option<GroupAttachment> = attachments
+        .and_then(|mut v| if v.is_empty() { None } else { Some(v.remove(0)) })
+        .map(|a| GroupAttachment {
+          filename: a.name,
+          mime_type: a.mime_type,
+          content: String::new(),
+          data_base64: Some(a.data_base64),
+        });
       let trimmed = content.trim().to_string();
       if trimmed.is_empty() {
         return Err("发送内容不能为空".to_string());
@@ -21581,7 +21610,14 @@ impl SessionManager {
           let raw_content = trimmed.clone();
           tauri::async_runtime::spawn(async move {
             mgr
-              .run_group_review_pipeline(app_handle, gid, uid, raw_content, dispatch_jobs)
+              .run_group_review_pipeline(
+                app_handle,
+                gid,
+                uid,
+                raw_content,
+                dispatch_jobs,
+                group_attachment,
+              )
               .await;
           });
         }
@@ -21610,6 +21646,7 @@ impl SessionManager {
                   raw_content,
                   0,
                   visited,
+                  group_attachment.clone(),
                 )
                 .await;
             });
@@ -21622,6 +21659,7 @@ impl SessionManager {
             let gid = group_id.clone();
             let uid = user_msg_id.clone();
             let raw_content = trimmed.clone();
+            let att = group_attachment.clone();
             tauri::async_runtime::spawn(async move {
               if order_idx > 0 {
                 tokio::time::sleep(std::time::Duration::from_millis((order_idx as u64) * 40))
@@ -21637,7 +21675,7 @@ impl SessionManager {
                   &raw_content,
                   stage_label.as_deref(),
                   None,
-                  None,
+                  att.as_ref(),
                   0,
                   auto_ch.as_ref(),
                 )
@@ -23012,8 +23050,16 @@ impl SessionManager {
       return None;
     }
 
+    // Lampiran biner (foto still): jalur protokol Muse bisa upload asli;
+    // provider lain tidak, jadi kembalikan None agar jatuh ke webview
+    // (di sana foto dilampirkan ke composer chat worker).
+    if let Some(att) = attachment {
+      if att.data_base64.is_some() && !member_key.provider_id.is_muse() {
+        return None;
+      }
+    }
     let inlined_stage = match attachment {
-      Some(att) => {
+      Some(att) if att.data_base64.is_none() => {
         if let Some(fb) = fallback_stage_instruction.filter(|s| !s.trim().is_empty()) {
           Some(fb.to_string())
         } else {
@@ -23168,11 +23214,24 @@ impl SessionManager {
       )
       .await
     } else {
+      let proto_attachments: Vec<crate::protocol_client::DirectUploadAttachment> =
+        match attachment {
+          Some(att) => match &att.data_base64 {
+            Some(b64) => vec![crate::protocol_client::DirectUploadAttachment {
+              name: att.filename.clone(),
+              mime_type: att.mime_type.clone(),
+              data_base64: b64.clone(),
+              size: b64.len() * 3 / 4,
+            }],
+            None => Vec::new(),
+          },
+          None => Vec::new(),
+        };
       crate::protocol_muse::send_and_stream_reply(
         proxy_url.as_ref(),
         &cookie_header,
         &prompt,
-        &[],
+        &proto_attachments,
         Some(prog_tx.clone()),
       )
       .await
@@ -24482,6 +24541,7 @@ impl SessionManager {
     user_msg_id: String,
     raw_user_content: String,
     jobs: Vec<(usize, AccountKey, String, Option<String>, Option<ProviderId>)>,
+    user_attachment: Option<GroupAttachment>,
   ) {
     let mut completed: Vec<(String, String)> = Vec::new();
     for (pos, (idx, member_key, msg_id, stage_label, auto_ch)) in jobs.iter().enumerate() {
@@ -24493,7 +24553,7 @@ impl SessionManager {
         } else {
           "请针对「当前问题」给出清晰完整的初始方案与关键依据。".to_string()
         };
-        (s, None, None)
+        (s, None, user_attachment.clone())
       } else {
         let full_prev_summary = completed
           .iter()
@@ -24569,6 +24629,7 @@ impl SessionManager {
               filename,
               mime_type: "text/markdown".to_string(),
               content: full_prev_summary,
+              data_base64: None,
             }),
           )
         }
@@ -24627,6 +24688,7 @@ impl SessionManager {
     raw_user_content: String,
     hop_depth: u8,
     visited: Vec<AccountKey>,
+    user_attachment: Option<GroupAttachment>,
   ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>> {
     Box::pin(async move {
     let stage_hint = if hop_depth > 0 {
@@ -24657,7 +24719,7 @@ impl SessionManager {
         &raw_user_content,
         stage_hint.as_deref(),
         None,
-        None,
+        user_attachment.as_ref(),
         hop_depth,
         auto_ch.as_ref(),
       )
@@ -24789,6 +24851,7 @@ impl SessionManager {
           relay_prompt,
           next_hop,
           next_visited,
+          None,
         ));
       }
     }

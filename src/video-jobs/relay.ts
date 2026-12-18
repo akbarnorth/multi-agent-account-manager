@@ -3,14 +3,15 @@
 //   tersedikit, kuota terkecil, paling lama tidak ditugaskan; state
 //   rotasi persisten di localStorage), posting baris
 //   "JOB {json}" via command Tauri send_group_message, target hanya worker itu.
-//   Still dirujuk di field job.still (path/URL); lampiran biner ke grup belum
-//   didukung command native, jadi worker mengambil still dari referensi itu.
+//   Still WAJIB terlampir sebagai foto di pesan JOB yang sama (options.
+//   attachments): worker tidak bisa membuka URL still, jadi referensi
+//   job.still saja tidak cukup.
 // - scan: baca pesan grup, parse baris "REPLY {json}" di mana pun dalam teks,
 //   terapkan ke antrean job; untuk "done" tanpa file, ambil lampiran video
 //   pertama dari pesan yang sama sebagai resultFile (URL media grup).
 // - failover: balasan "limit" mengantrekan ulang job; dispatch berikutnya
 //   memilih akun lain (attempts tercatat di job).
-import type { AccountKey, GroupChatRecord, ManagerSnapshot } from "../types.ts";
+import type { AccountKey, DirectUploadAttachment, GroupChatRecord, ManagerSnapshot } from "../types.ts";
 import {
   applyReply,
   decodeReply,
@@ -94,6 +95,12 @@ export interface DispatchOptions {
   jobs?: VideoJob[];
   /** State rotasi bersama; default dimuat dari localStorage. */
   rotation?: RotationState;
+  /**
+   * Foto still job, dilampirkan ke pesan JOB (base64). Worker menerima
+   * foto asli di chat-nya; tanpa ini worker hanya melihat URL dan akan
+   * meminta fotonya dikirim ulang.
+   */
+  attachments?: DirectUploadAttachment[];
 }
 
 /**
@@ -129,11 +136,17 @@ export async function dispatchJobToGroup(
       ? job.attempts : [...job.attempts, worker.uuid],
     updatedAtMs: Date.now(),
   };
+  const attachments = options.attachments?.length ? options.attachments : null;
+  const content = attachments
+    ? encodeJobMessage(assigned) +
+      "\nFoto still produk TERLAMPIR di pesan ini. Buat videonya dari foto terlampir itu, bukan dari URL di field still."
+    : encodeJobMessage(assigned);
   await invoke("send_group_message", {
     groupId,
-    content: encodeJobMessage(assigned),
+    content,
     targetMembers: [target],
     autoChannels: null,
+    attachments,
   });
   // Catat giliran hanya setelah pesan benar-benar terkirim, lalu persist
   // supaya dispatch berikutnya (tick/batch/sesi lain) pindah worker.

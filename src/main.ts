@@ -1060,23 +1060,52 @@ async function bridgeTick(): Promise<void> {
     if (pending.length) setBridgeStatus(`dispatch ${pending.length} job ke grup…`);
     for (const job of pending) {
       let stillRef = job.still;
+      // Foto still dilampirkan ke pesan JOB: worker tidak bisa membuka URL,
+      // jadi byte fotonya harus ikut terkirim sebagai lampiran chat.
+      let stillAttachment: DirectUploadAttachment | null = null;
       if (job.stillB64) {
         // still datang sebagai teks base64 (connector koordinator teks saja):
-        // aplikasi upload jpg aslinya, worker ambil dari raw URL publik.
+        // aplikasi upload jpg aslinya (referensi) DAN lampirkan byte-nya.
         const b64 = await client.getFile(job.stillB64);
         if (b64) {
-          const bin = atob(b64.text.replace(/\s/g, ""));
+          const clean = b64.text.replace(/\s/g, "");
+          const bin = atob(clean);
           const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
           const stillPath = `queue/stills/${job.id}.jpg`;
           await client.putBinary(stillPath, bytes, `still ${job.id}`);
           stillRef = client.rawUrl(stillPath);
+          stillAttachment = {
+            name: `${job.id}.jpg`, mimeType: "image/jpeg",
+            dataBase64: clean, size: bytes.length,
+          };
         }
       }
+      if (!stillAttachment && /^https?:\/\//.test(stillRef)) {
+        // Fallback: unduh still dari URL-nya lalu lampirkan byte-nya.
+        try {
+          const r = await fetch(stillRef);
+          if (r.ok) {
+            const bytes = new Uint8Array(await r.arrayBuffer());
+            let bin = "";
+            for (let i = 0; i < bytes.length; i += 0x8000)
+              bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+            stillAttachment = {
+              name: `${job.id}.jpg`,
+              mimeType: r.headers.get("content-type")?.split(";")[0] || "image/jpeg",
+              dataBase64: btoa(bin), size: bytes.length,
+            };
+          }
+        } catch { /* lampiran gagal: dispatch tetap jalan, status di bawah */ }
+      }
+      if (!stillAttachment)
+        setBridgeStatus(`PERINGATAN: foto still ${job.id} tidak bisa dilampirkan, worker mungkin meminta foto`);
       // jobs gabungan queue+lokal: in-flight worker yang baru saja
       // ditugaskan di iterasi ini ikut terhitung, jadi job berikutnya
       // pindah ke worker lain (bukan numpuk ke satu akun).
       const res = await dispatchJobToGroup(invoke, snapshot, cfg.groupId,
-        { ...job, still: stillRef }, { jobs: [...queue.jobs, ...videoJobs] });
+        { ...job, still: stillRef },
+        { jobs: [...queue.jobs, ...videoJobs],
+          attachments: stillAttachment ? [stillAttachment] : undefined });
       if (res) {
         videoJobs = [...videoJobs.filter((j) => j.id !== job.id), res.job];
         saveJobs(videoJobs);
@@ -10471,6 +10500,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         content: raw,
         targetMembers: chosen.length > 0 ? chosen : null,
         autoChannels: chosenAutoChannels.length > 0 ? chosenAutoChannels : null,
+        attachments: null,
       });
       if (ok) {
         forceChatScrollBottomKeys.add(`group:${gid}`);
