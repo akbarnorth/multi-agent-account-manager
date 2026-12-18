@@ -137,10 +137,19 @@ export async function dispatchJobToGroup(
     updatedAtMs: Date.now(),
   };
   const attachments = options.attachments?.length ? options.attachments : null;
+  // Instruksi format balasan PERSIS (parser tetap menerima varian manusia
+  // "REPLY done — job <id> ..." bila worker menyimpang).
+  const replyInstruction =
+    `\nBalas PERSIS satu baris JSON ini, tanpa teks lain: ` +
+    `REPLY {"v":1,"kind":"claim","id":"${assigned.id}","by":""} saat mulai, ` +
+    `REPLY {"v":1,"kind":"done","id":"${assigned.id}","by":"","file":""} + lampiran video saat selesai, ` +
+    `REPLY {"v":1,"kind":"limit","id":"${assigned.id}","by":""} kalau kena limit generate, ` +
+    `REPLY {"v":1,"kind":"fail","id":"${assigned.id}","by":"","why":"<alasan>"} kalau gagal.`;
   const content = attachments
     ? encodeJobMessage(assigned) +
-      "\nFoto still produk TERLAMPIR di pesan ini. Buat videonya dari foto terlampir itu, bukan dari URL di field still."
-    : encodeJobMessage(assigned);
+      "\nFoto still produk TERLAMPIR di pesan ini. Buat videonya dari foto terlampir itu, bukan dari URL di field still." +
+      replyInstruction
+    : encodeJobMessage(assigned) + replyInstruction;
   await invoke("send_group_message", {
     groupId,
     content,
@@ -199,12 +208,16 @@ export function scanGroupReplies(
     for (const reply of extractReplies(msg.content)) {
       const job = byId.get(reply.id);
       if (!job) continue;
-      let effective = reply;
-      if (reply.kind === "done" && !reply.file) {
+      // Balasan format manusia tidak membawa "by": isi dari sender pesan,
+      // fallback assignee job (dispatch targetedOnly, jadi pengirimnya dia).
+      let effective = reply.by
+        ? reply
+        : { ...reply, by: msg.sender?.uuid ?? job.assignee ?? "" };
+      if (effective.kind === "done" && !effective.file) {
         const video = (msg.media ?? []).find(
           (m) => m.kind === "video" || (m.mimeType ?? "").startsWith("video/"),
         );
-        if (video) effective = { ...reply, file: video.url };
+        if (video) effective = { ...effective, file: video.url };
       }
       const next = applyReply(job, effective, msg.createdAtMs || Date.now());
       if (next !== job) {

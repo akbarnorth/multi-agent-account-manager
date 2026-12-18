@@ -86,4 +86,29 @@ assert.equal(extractReplies("x\nREPLY {bad}\nREPLY {\"v\":1,\"kind\":\"claim\",\
   assert.equal(call2[1].attachments, null);
   assert.ok(!call2[1].content.includes("TERLAMPIR"));
 }
+// Format manusia worker (kasus nyata tes-001): REPLY done — job <id> ... + video
+{
+  const human = extractReplies(
+    "REPLY claim — job tes-001 (gelang_rantai_gold) mulai gw generate\n" +
+    "REPLY done — job tes-001 (gelang_rantai_gold) selesai: video 9:16 10 detik",
+  );
+  assert.equal(human.length, 2);
+  assert.deepEqual(human.map((r) => [r.kind, r.id]), [["claim", "tes-001"], ["done", "tes-001"]]);
+  assert.equal(extractReplies("REPLY limit — job 20261218-snack_x kena limit")[0].kind, "limit");
+  assert.equal(extractReplies("REPLY fail — job j7 gagal generate")[0].kind, "fail");
+  const jobT = { ...makeJob({ id: "tes-001", niche: "gelang", product: "gelang_rantai_gold", still: "s.jpg", prompt: "p", rules: [] }), status: "claimed", assignee: "w2", attempts: ["w2"] };
+  group.messages = [{
+    id: "m9", role: "assistant", sender: { providerId: "muse", uuid: "w2" }, senderName: "w2",
+    createdAtMs: 2, status: "done", targets: [], error: null,
+    content: "REPLY done — job tes-001 (gelang_rantai_gold) selesai: video vertikal 9:16, tepat 10 detik",
+    media: [{ kind: "video", url: "https://cdn.example/tes-001.mp4", mimeType: "video/mp4" }],
+  }];
+  const s = scanGroupReplies(group, [jobT]);
+  assert.equal(s.jobs[0].status, "done");
+  assert.equal(s.jobs[0].resultFile, "https://cdn.example/tes-001.mp4");
+  assert.equal(s.jobs[0].assignee, "w2");
+  assert.equal(s.completed.length, 1);
+  // instruksi format REPLY persis ikut di pesan JOB
+  assert.ok(calls[0][1].content.includes('REPLY {"v":1,"kind":"done"'));
+}
 console.log("relay.test: semua lolos");

@@ -87,12 +87,25 @@ export function decodeReply(text: string): VideoJobReply | null {
   if (!text.startsWith("REPLY ")) return null;
   try {
     const parsed = JSON.parse(text.slice(6)) as VideoJobReply;
-    return parsed.v === 1 && ["claim", "done", "limit", "fail"].includes(parsed.kind)
-      ? parsed
-      : null;
+    if (parsed.v === 1 && ["claim", "done", "limit", "fail"].includes(parsed.kind)) {
+      return parsed;
+    }
   } catch {
-    return null;
+    /* bukan JSON: coba format manusia di bawah */
   }
+  // Format manusia yang benar-benar dikirim worker, mis.:
+  // "REPLY done — job tes-001 (gelang_rantai_gold) selesai: ..."
+  // "REPLY claim — job tes-001 mulai gw generate ..."
+  // by dikosongkan; scan mengisinya dari sender pesan / assignee job.
+  const m = text.match(
+    /^REPLY\s+(claim|done|limit|fail)\b[^\n]*?\bjob\s+([A-Za-z0-9][A-Za-z0-9._-]*)/i,
+  );
+  if (!m) return null;
+  const kind = m[1].toLowerCase() as VideoJobReply["kind"];
+  const id = m[2];
+  if (kind === "done") return { v: 1, kind, id, by: "", file: "" };
+  if (kind === "fail") return { v: 1, kind, id, by: "", why: text.slice(0, 200) };
+  return { v: 1, kind, id, by: "" };
 }
 
 /** Terapkan balasan worker ke job. Mengembalikan job baru (immutable). */
