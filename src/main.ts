@@ -11,6 +11,7 @@ import {
 } from "./video-jobs/relay";
 import type { VideoJob } from "./video-jobs/protocol";
 import { GitHubQueueClient, loadBridgeConfig, mergeLocalIntoQueue, parseQueue, pendingDispatch, saveBridgeConfig } from "./video-jobs/bridge";
+import { collectGalleryVideos } from "./video-jobs/gallery";
 import "./styles.css";
 import type {
   AccountKey,
@@ -1101,7 +1102,8 @@ function mountBridgePanel(): void {
     `<input id="vb-token" type="password" placeholder="Token GitHub (fine-grained, repo ini saja)" style="width:100%;margin:4px 0">` +
     `<input id="vb-repo" placeholder="owner/repo" value="${cfg?.repo ?? "akbarnorth/multi-agent-account-manager"}" style="width:100%;margin:4px 0">` +
     `<select id="vb-group" style="width:100%;margin:4px 0"></select>` +
-    `<button id="vb-save" style="width:100%">Simpan & aktifkan</button>`;
+    `<button id="vb-save" style="width:100%">Simpan & aktifkan</button>` +
+    `<button id="vb-gallery" style="width:100%;margin-top:6px">🎬 Galeri Hasil Video</button>`;
   document.body.appendChild(panel);
   const select = panel.querySelector<HTMLSelectElement>("#vb-group")!;
   let lastGroupsKey = "";
@@ -1127,6 +1129,61 @@ function mountBridgePanel(): void {
     panel.querySelector("#vb-status")!.textContent = "aktif: " + repo;
     void bridgeTick();
   };
+  panel.querySelector<HTMLButtonElement>("#vb-gallery")!.onclick = () => { void openVideoGallery(); };
+}
+// Galeri hasil video semua agen: lampiran video grup + job bridge selesai,
+// dikelompokkan per agen/worker. Klik video untuk putar, tautan untuk unduh.
+async function openVideoGallery(): Promise<void> {
+  document.getElementById("maam-video-gallery")?.remove();
+  const agentName = (uuid: string | null): string =>
+    snapshot?.accounts.find((a) => a.uuid === uuid)?.alias || "Worker antar-Muse";
+  let jobs = [...videoJobs];
+  const cfg = loadBridgeConfig();
+  if (cfg) {
+    try {
+      const client = new GitHubQueueClient(cfg);
+      const file = await client.getFile("queue/jobs.json");
+      if (file) {
+        for (const q of parseQueue(file.text).jobs) {
+          if ((q.status === "done" || q.status === "delivered") && q.resultFile &&
+              !/^https?:\/\//.test(q.resultFile)) {
+            jobs.push({ ...q, resultFile: client.rawUrl(q.resultFile) });
+          }
+        }
+      }
+    } catch { /* galeri tetap tampil dari data lokal */ }
+  }
+  const groups = collectGalleryVideos(snapshot?.groupChats ?? [], jobs, agentName);
+  const total = groups.reduce((n, g) => n + g.videos.length, 0);
+  const overlay = document.createElement("div");
+  overlay.id = "maam-video-gallery";
+  overlay.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.72);" +
+    "overflow:auto;padding:18px;font:13px system-ui;color:#eee";
+  const esc = (s: string) => s.replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+  overlay.innerHTML =
+    `<div style="max-width:980px;margin:0 auto;background:#141414;border:1px solid #444;border-radius:14px;padding:16px">` +
+    `<div style="display:flex;justify-content:space-between;align-items:center">` +
+    `<b style="font-size:16px">🎬 Galeri Hasil Video (${total})</b>` +
+    `<button id="vg-close" style="padding:6px 14px">Tutup ✕</button></div>` +
+    (total === 0
+      ? `<p style="color:#aaa">Belum ada video hasil generate dari agen mana pun. Video yang dikirim worker di grup dan job bridge yang selesai akan muncul di sini, dikelompokkan per agen.</p>`
+      : groups.map((g) =>
+          `<h3 style="margin:18px 0 8px">${esc(g.agent)} <span style="color:#888;font-weight:normal">(${g.videos.length} video)</span></h3>` +
+          `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px">` +
+          g.videos.map((v) =>
+            `<div style="background:#1d1d1d;border:1px solid #333;border-radius:10px;padding:8px">` +
+            `<video src="${esc(v.url)}" controls preload="metadata" playsinline ` +
+            `style="width:100%;aspect-ratio:9/16;object-fit:cover;background:#000;border-radius:8px"></video>` +
+            `<div style="margin-top:6px">${esc(v.label)}</div>` +
+            `<div style="color:#888;font-size:11px">${esc(v.groupName)} · ${new Date(v.createdAtMs).toLocaleString("id-ID")}</div>` +
+            `<a href="${esc(v.url)}" download target="_blank" rel="noreferrer" style="color:#6cb6ff">⬇ Unduh / buka video</a>` +
+            `</div>`).join("") +
+          `</div>`).join("")) +
+    `</div>`;
+  document.body.appendChild(overlay);
+  overlay.querySelector<HTMLButtonElement>("#vg-close")!.onclick = () => overlay.remove();
+  overlay.addEventListener("click", (ev) => { if (ev.target === overlay) overlay.remove(); });
 }
 setTimeout(mountBridgePanel, 3000);
 let modal: ModalMode = { kind: "none" };
@@ -8925,6 +8982,7 @@ function renderGroupRightStage(state: ManagerSnapshot): string {
       <div class="group-header-actions wx-group-hdr-ops">
         <button id="group-search-toggle-btn" class="wx-hdr-btn icon-only ${groupSearchOpen ? "active" : ""}" type="button" title="${tHtml("搜索群聊消息")}">${ICON_SEARCH}</button>
         <button id="group-knowledge-btn" class="wx-hdr-btn ${knowledgeCount > 0 ? "active" : ""}" type="button" title="${tHtml("共享上下文与技能")}">${tHtml("知识库{0}", knowledgeCount > 0 ? ` (${knowledgeCount})` : "")}</button>
+        <button class="wx-hdr-btn icon-only danger" data-delete-group-id="${escapeHtml(activeGroup.id)}" type="button" title="Hapus grup chat ini">${ICON_TRASH}</button>
       </div>
     </div>
   `;
@@ -8999,6 +9057,7 @@ function renderGroupRightStage(state: ManagerSnapshot): string {
                   <button id="group-edit-members-btn" class="btn" type="button">${tHtml("编辑成员")}</button>
                   <button id="group-export-md-btn" class="btn" type="button" ${activeGroup.messages.length === 0 ? "disabled" : ""}>${tHtml("导出")}</button>
                   <button id="group-clear-msgs-btn" class="btn" type="button" ${activeGroup.messages.length === 0 ? "disabled" : ""}>${tHtml("清空")}</button>
+                  <button class="btn danger" data-delete-group-id="${escapeHtml(activeGroup.id)}" type="button">Hapus grup chat</button>
                 `
             }
           </div>

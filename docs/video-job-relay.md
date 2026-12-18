@@ -120,3 +120,16 @@ dipakai sebagai antrean bersama:
 
 Catatan: repo publik, jadi still dan video hasil di `queue/`/`results/`
 bisa dilihat publik. Token hanya tersimpan lokal di aplikasi.
+
+## Galeri hasil video & hapus grup chat
+
+- **Galeri Hasil Video**: tombol "🎬 Galeri Hasil Video" di panel Bridge
+  (pojok kanan bawah). Mengumpulkan lampiran video dari semua grup chat +
+  job bridge yang selesai (termasuk dari `queue/jobs.json` di repo),
+  dikelompokkan per agen/worker, terbaru dulu. Video bisa diputar langsung
+  (thumbnail 9:16) dan diunduh/dibuka lewat tautannya.
+- **Hapus grup chat**: ikon tong sampah di header grup (desktop), tombol
+  "Hapus grup chat" di laci alat grup (mobile), atau ikon tong sampah di
+  daftar grup kontak (mobile). Selalu ada dialog konfirmasi. Penghapusan
+  bersifat lokal di aplikasi (grup + riwayat pesan lokal hilang); akun
+  anggota dan riwayat native di web masing-masing tidak terpengaruh.
