@@ -1029,18 +1029,33 @@ function scanVideoJobReplies(): void {
 // hasil ke results/<id>.mp4, update status. Token hanya di localStorage.
 let bridgeBusy = false;
 const bridgeUploaded = new Set<string>();
+let bridgeLastStatus = "belum jalan";
+function setBridgeStatus(text: string): void {
+  bridgeLastStatus = `${new Date().toLocaleTimeString("id-ID")} ${text}`;
+  const el = document.getElementById("vb-status");
+  if (el) el.textContent = bridgeLastStatus;
+}
 async function bridgeTick(): Promise<void> {
   const cfg = loadBridgeConfig();
-  if (!cfg || !snapshot || bridgeBusy) return;
+  if (!cfg) { setBridgeStatus("belum diatur: isi token + pilih grup lalu Simpan"); return; }
+  if (!snapshot) { setBridgeStatus("menunggu data aplikasi siap…"); return; }
+  if (bridgeBusy) return;
+  if (!snapshot.groupChats.some((g) => g.id === cfg.groupId)) {
+    setBridgeStatus("ERROR: grup terpilih tidak ditemukan, pilih grup lagi lalu Simpan");
+    return;
+  }
   bridgeBusy = true;
   try {
+    setBridgeStatus("cek antrean GitHub…");
     const client = new GitHubQueueClient(cfg);
     const file = await client.getFile("queue/jobs.json");
-    if (!file) return;
+    if (!file) { setBridgeStatus("ERROR: queue/jobs.json tidak ditemukan di repo"); return; }
     let queue = parseQueue(file.text);
     // 1) dispatch job queued baru ke grup worker
-    const localIds = new Set(videoJobs.map((j) => j.id));
-    for (const job of pendingDispatch(queue, localIds)) {
+    const localStatus = new Map(videoJobs.map((j) => [j.id, j.status]));
+    const pending = pendingDispatch(queue, localStatus);
+    if (pending.length) setBridgeStatus(`dispatch ${pending.length} job ke grup…`);
+    for (const job of pending) {
       let stillRef = job.still;
       if (job.stillB64) {
         // still datang sebagai teks base64 (connector koordinator teks saja):
@@ -1061,6 +1076,9 @@ async function bridgeTick(): Promise<void> {
         saveJobs(videoJobs);
         queue = { v: 1, jobs: queue.jobs.map((q) => q.id === job.id
           ? { ...q, dispatchedAtMs: Date.now(), assignee: res.workerUuid, still: stillRef } : q) };
+        setBridgeStatus(`job ${job.id} terkirim ke ${res.workerAlias}, menunggu hasil…`);
+      } else {
+        setBridgeStatus(`job ${job.id} belum ada worker eligible (semua limit/sudah coba)`);
       }
     }
     // 2) upload video hasil job done yang belum terupload
@@ -1083,8 +1101,11 @@ async function bridgeTick(): Promise<void> {
       const fresh = await client.getFile("queue/jobs.json");
       if (fresh) await client.putText("queue/jobs.json", finalText, "bridge: update status job", fresh.sha);
     }
+    const counts = queue.jobs.map((j) => `${j.id}:${j.status}`).join(", ") || "antrean kosong";
+    if (!pending.length) setBridgeStatus(`aktif, antrean: ${counts}`);
   } catch (err) {
     console.warn("[video-bridge]", err);
+    setBridgeStatus(`ERROR: ${err instanceof Error ? err.message : String(err)}`);
   } finally {
     bridgeBusy = false;
   }
@@ -1098,7 +1119,7 @@ function mountBridgePanel(): void {
   panel.style.cssText = "position:fixed;right:10px;bottom:10px;z-index:9999;background:#111;color:#eee;" +
     "border:1px solid #444;border-radius:10px;padding:10px;font:12px system-ui;max-width:280px";
   panel.innerHTML =
-    `<b>Bridge Video Antar-Muse</b><div id="vb-status">${cfg ? "aktif: " + cfg.repo : "belum diatur"}</div>` +
+    `<b>Bridge Video Antar-Muse</b><div id="vb-status" style="white-space:pre-wrap;word-break:break-word;margin:4px 0">${bridgeLastStatus}</div>` +
     `<input id="vb-token" type="password" placeholder="Token GitHub (fine-grained, repo ini saja)" style="width:100%;margin:4px 0">` +
     `<input id="vb-repo" placeholder="owner/repo" value="${cfg?.repo ?? "akbarnorth/multi-agent-account-manager"}" style="width:100%;margin:4px 0">` +
     `<select id="vb-group" style="width:100%;margin:4px 0"></select>` +
@@ -1126,7 +1147,8 @@ function mountBridgePanel(): void {
     const groupId = select.value;
     if (!token || !repo || !groupId) { alert("Isi token, repo, dan pilih grup dulu"); return; }
     saveBridgeConfig({ token, repo, groupId });
-    panel.querySelector("#vb-status")!.textContent = "aktif: " + repo;
+    if (!loadBridgeConfig()) { setBridgeStatus("ERROR: konfigurasi gagal tersimpan"); return; }
+    setBridgeStatus("tersimpan, menghubungi GitHub…");
     void bridgeTick();
   };
   panel.querySelector<HTMLButtonElement>("#vb-gallery")!.onclick = () => { void openVideoGallery(); };

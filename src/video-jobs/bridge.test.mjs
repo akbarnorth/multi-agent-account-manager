@@ -6,7 +6,9 @@ const job = (id, status, extra = {}) => ({ v: 1, kind: "video_job", id, niche: "
   dispatchedAtMs: null, ...extra });
 const q = parseQueue(JSON.stringify({ v: 1, jobs: [job("a", "queued"), job("b", "queued", { dispatchedAtMs: 5 }), job("c", "done")] }));
 assert.deepEqual(pendingDispatch(q, new Set()).map((j) => j.id), ["a"]);
-assert.deepEqual(pendingDispatch(q, new Set(["a"])), []);
+// job lokal basi (claim manual lama) tidak memblokir dispatch ulang
+assert.deepEqual(pendingDispatch(q, new Map([["a", "queued"]])).map((j) => j.id), ["a"]);
+assert.deepEqual(pendingDispatch(q, new Map([["a", "done"]])), []);
 const merged = mergeLocalIntoQueue(q, [job("a", "done", { resultFile: "https://x/v.mp4" })]);
 assert.equal(merged.changed, true);
 assert.equal(merged.queue.jobs[0].status, "done");

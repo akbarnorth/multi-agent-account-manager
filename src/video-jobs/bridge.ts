@@ -45,11 +45,23 @@ export function parseQueue(text: string): QueueFile {
   return parsed;
 }
 
-/** Job yang harus didispatch aplikasi sekarang: queued & belum pernah dispatch. */
-export function pendingDispatch(queue: QueueFile, localIds: Set<string>): BridgeJob[] {
-  return queue.jobs.filter(
-    (j) => j.status === "queued" && !j.dispatchedAtMs && !localIds.has(j.id),
-  );
+/**
+ * Job yang harus didispatch aplikasi sekarang: queued & belum pernah dispatch.
+ * Job lokal basi (mis. sisa JOB manual / claim lama dengan id sama) TIDAK
+ * memblokir dispatch selama queue bilang belum dispatched — kecuali lokal
+ * sudah done/delivered (hasilnya tinggal diupload, jangan generate ulang).
+ * localIds lama (Set) tetap diterima untuk kompatibilitas tes/pemanggil lama,
+ * tapi pemanggil baru mengirim Map id->status lokal.
+ */
+export function pendingDispatch(
+  queue: QueueFile,
+  local: Set<string> | Map<string, string>,
+): BridgeJob[] {
+  return queue.jobs.filter((j) => {
+    if (j.status !== "queued" || j.dispatchedAtMs) return false;
+    const localStatus = local instanceof Map ? local.get(j.id) : undefined;
+    return localStatus !== "done" && localStatus !== "delivered";
+  });
 }
 
 /** Gabungkan status lokal (hasil scan REPLY grup) ke queue untuk ditulis balik. */
@@ -98,7 +110,8 @@ export class GitHubQueueClient {
       { headers: this.headers() });
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`GitHub GET ${path}: HTTP ${res.status}`);
-    const data = (await res.json()) as { content: string; sha: string };
+    const data = (await res.json()) as { content: string; sha: string; encoding?: string };
+    if (!data.content) throw new Error(`GitHub GET ${path}: isi kosong (file >1MB?)`);
     const bin = atob(data.content.replace(/\n/g, ""));
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
     return { text: new TextDecoder().decode(bytes), sha: data.sha };
