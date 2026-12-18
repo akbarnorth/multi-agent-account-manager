@@ -21665,6 +21665,7 @@ impl SessionManager {
             let uid = user_msg_id.clone();
             let raw_content = trimmed.clone();
             let visited = initial_visited.clone();
+            let att = group_attachment.clone();
             tauri::async_runtime::spawn(async move {
               if order_idx > 0 {
                 tokio::time::sleep(std::time::Duration::from_millis((order_idx as u64) * 40))
@@ -21680,7 +21681,7 @@ impl SessionManager {
                   raw_content,
                   0,
                   visited,
-                  group_attachment.clone(),
+                  att,
                 )
                 .await;
             });
