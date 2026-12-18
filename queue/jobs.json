@@ -15,14 +15,14 @@
     "10s",
     "no-voice"
    ],
-   "status": "claimed",
-   "assignee": "f57b7c2d-f74b-419d-ab05-f4b8fe8cf532",
+   "status": "queued",
+   "assignee": null,
    "attempts": [],
    "resultFile": null,
    "telegramMessageId": null,
    "createdAtMs": 1797590539301,
-   "updatedAtMs": 1797611849821,
-   "dispatchedAtMs": 1797611849821
+   "updatedAtMs": 1797611756580,
+   "dispatchedAtMs": null
   },
   {
    "v": 1,
@@ -99,7 +99,7 @@
    "id": "20261218-gelang_tenis_pink4097",
    "niche": "gelang",
    "product": "gelang_tenis_pink4097",
-   "still": "",
+   "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-gelang_tenis_pink4097.jpg",
    "stillB64": "queue/stills/20261218-gelang_tenis_pink4097.b64.txt",
    "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: wanita terlihat aktif mendemonstrasikan gelang secara diam di toko perhiasan mewah, memutar pergelangan menangkap cahaya, satu tangan saja menyentuh gelang secara konsisten, tanpa suara/voice, tanpa teks overlay, desain gelang persis seperti foto. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
    "rules": [
@@ -107,14 +107,14 @@
     "10s",
     "no-voice"
    ],
-   "status": "queued",
-   "assignee": null,
+   "status": "claimed",
+   "assignee": "bf2f6959-daa4-45fc-b457-fa29966957f3",
    "attempts": [],
    "resultFile": null,
    "telegramMessageId": null,
    "createdAtMs": 1797602788155,
-   "updatedAtMs": 1797611756580,
-   "dispatchedAtMs": null
+   "updatedAtMs": 1797611912248,
+   "dispatchedAtMs": 1797611912248
   },
   {
    "v": 1,
