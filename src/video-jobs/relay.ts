@@ -147,6 +147,10 @@ export async function dispatchJobToGroup(
     targetMembers: [target],
     autoChannels: null,
     attachments,
+    // KRITIS: targetedOnly memaksa backend mengirim turn HANYA ke assignee.
+    // Tanpa ini mode workflow grup (a2a_relay/review) meneruskan JOB ke
+    // anggota lain dan SEMUA akun ikut generate video yang sama.
+    targetedOnly: true,
   });
   // Catat giliran hanya setelah pesan benar-benar terkirim, lalu persist
   // supaya dispatch berikutnya (tick/batch/sesi lain) pindah worker.

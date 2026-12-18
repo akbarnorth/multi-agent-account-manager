@@ -20,6 +20,7 @@ const res = await dispatchJobToGroup(invoke, snapshot, "g1", job);
 assert.equal(res.workerUuid, "w2"); // kuota terpakai terkecil
 assert.equal(calls[0][0], "send_group_message");
 assert.deepEqual(calls[0][1].targetMembers, [{ providerId: "muse", uuid: "w2" }]);
+assert.equal(calls[0][1].targetedOnly, true, "JOB wajib targetedOnly: hanya assignee yang generate");
 assert.ok(calls[0][1].content.startsWith("JOB {"));
 
 // REPLY done tanpa file -> ambil lampiran video pesan

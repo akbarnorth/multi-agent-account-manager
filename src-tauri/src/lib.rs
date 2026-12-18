@@ -1412,6 +1412,7 @@ async fn send_group_message(
   target_members: Option<Vec<AccountKey>>,
   auto_channels: Option<Vec<String>>,
   attachments: Option<Vec<crate::protocol_client::DirectUploadAttachment>>,
+  targeted_only: Option<bool>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
     return Err("仅账号管理页可以发送群聊消息".to_string());
@@ -1424,6 +1425,7 @@ async fn send_group_message(
       target_members,
       auto_channels,
       attachments,
+      targeted_only.unwrap_or(false),
     )
     .await
 }

@@ -21363,7 +21363,33 @@ impl SessionManager {
     target_members: Option<Vec<AccountKey>>,
     auto_channels: Option<Vec<String>>,
     now: u64,
+    targeted_only: bool,
   ) -> Result<Vec<(AccountKey, String, Option<ProviderId>)>, String> {
+    if targeted_only {
+      // Dispatch terarah (JOB video): HANYA assignee yang menerima turn.
+      // @mention/@all di isi pesan dan auto_channels diabaikan total, dan
+      // pemanggil memaksa workflow Parallel (tanpa rantai a2a/review),
+      // supaya anggota grup lain tidak ikut generate video yang sama.
+      let requested: Vec<AccountKey> = target_members
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|k| {
+          normalize_uuid(&k.uuid).map(|uuid| AccountKey {
+            provider_id: k.provider_id,
+            uuid,
+          })
+        })
+        .collect();
+      if requested.len() != 1 {
+        return Err("targeted_only wajib tepat satu target".to_string());
+      }
+      let found = eligible_members
+        .iter()
+        .find(|(ek, _)| ek == &requested[0])
+        .cloned()
+        .ok_or_else(|| "target targeted_only tidak eligible".to_string())?;
+      return Ok(vec![(found.0, found.1, None)]);
+    }
     let (mention_all, mentioned_keys) = Self::parse_at_mentions(trimmed_content, eligible_members);
     if mention_all {
       return Ok(
@@ -21480,6 +21506,7 @@ impl SessionManager {
     target_members: Option<Vec<AccountKey>>,
     auto_channels: Option<Vec<String>>,
     attachments: Option<Vec<crate::protocol_client::DirectUploadAttachment>>,
+    targeted_only: bool,
   ) -> Result<ManagerSnapshot, String> {
       // Lampiran pertama diteruskan ke turn tiap worker target (foto still
       // job video): worker menerima foto asli di chat-nya, bukan URL.
@@ -21525,9 +21552,16 @@ impl SessionManager {
           target_members,
           auto_channels,
           ts,
+          targeted_only,
         )?;
 
-        let workflow_mode = locked.store.group_chats[g_idx].workflow_mode;
+        // targeted_only: satu turn ke assignee saja, jangan rantai a2a/review
+        // ke anggota lain (itu yang membuat semua akun generate JOB sama).
+        let workflow_mode = if targeted_only {
+          GroupWorkflowMode::Parallel
+        } else {
+          locked.store.group_chats[g_idx].workflow_mode
+        };
         let user_id = Uuid::new_v4().hyphenated().to_string();
         let target_keys: Vec<AccountKey> =
           target_accounts.iter().map(|(k, _, _)| k.clone()).collect();
@@ -25780,6 +25814,7 @@ mod tests {
       Some(vec![m2.clone()]),
       Some(vec!["muse".to_string(), "hark".to_string()]),
       10_000,
+      false,
     )
     .unwrap();
     assert_eq!(routed.len(), 2);
@@ -25797,6 +25832,7 @@ mod tests {
       Some(vec![m1.clone()]),
       Some(vec!["muse".to_string(), "hark".to_string()]),
       11_000,
+      false,
     )
     .unwrap();
     assert_eq!(routed_chip.len(), 2);
@@ -25804,6 +25840,23 @@ mod tests {
     assert_eq!(routed_chip[0].2, None);
     assert_eq!(routed_chip[1].0, h2);
     assert_eq!(routed_chip[1].2, Some(ProviderId::hark()));
+
+    // targeted_only (JOB video): walau isi pesan @all + auto_channels,
+    // hanya assignee yang menerima turn; anggota lain tidak ikut generate.
+    let targeted = SessionManager::resolve_group_dispatch_targets_locked(
+      &mut locked,
+      "g-mutex-1",
+      "@all JOB {\"id\":\"tes\"}",
+      &eligible,
+      Some(vec![m2.clone()]),
+      Some(vec!["muse".to_string(), "hark".to_string()]),
+      12_000,
+      true,
+    )
+    .unwrap();
+    assert_eq!(targeted.len(), 1);
+    assert_eq!(targeted[0].0, m2);
+    assert_eq!(targeted[0].2, None);
 
     drop(locked);
     let _ = std::fs::remove_dir_all(&temp_dir);
