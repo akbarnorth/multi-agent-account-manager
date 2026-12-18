@@ -191,6 +191,25 @@ export function textToB64(text: string): string {
   return b64encode(new TextEncoder().encode(text));
 }
 
+/** PUT contents API ditolak 409: sha file sudah berubah (penulis lain
+ *  — koordinator push reset/job baru — menang balapan antara GET dan PUT). */
+export class GitHubPutConflictError extends Error {
+  readonly status = 409;
+  constructor(path: string, detail: string) {
+    super(`GitHub PUT ${path}: HTTP 409 ${detail}`);
+    this.name = "GitHubPutConflictError";
+  }
+}
+
+/**
+ * Dipanggil saat PUT kena 409 dengan isi+sha file TERBARU. Kembalikan teks
+ * baru hasil re-merge status lokal ke isi terbaru itu (retry memakai sha
+ * terbaru), atau null bila tidak ada lagi yang perlu ditulis.
+ */
+export type PutTextConflictResolver = (
+  fresh: { text: string; sha: string },
+) => string | null | Promise<string | null>;
+
 export class GitHubQueueClient {
   private cfg: BridgeConfig;
   private fetchFn: typeof fetch;
@@ -225,15 +244,48 @@ export class GitHubQueueClient {
       body: JSON.stringify({ message, content: contentB64, branch: this.cfg.branch ?? "main",
         ...(sha ? { sha } : {}) }),
     });
-    if (!res.ok) throw new Error(`GitHub PUT ${path}: HTTP ${res.status} ${await res.text()}`);
+    if (!res.ok) {
+      const detail = await res.text();
+      if (res.status === 409) throw new GitHubPutConflictError(path, detail);
+      throw new Error(`GitHub PUT ${path}: HTTP ${res.status} ${detail}`);
+    }
   }
-  async putText(path: string, text: string, message: string, sha?: string): Promise<void> {
-    return this.putFile(path, textToB64(text), message, sha);
+  /**
+   * Tulis teks; bila kena 409 (sha berubah di tengah jalan) dan ada
+   * onConflict: refetch file segar, resolver re-merge status lokal ke isi
+   * segar itu, lalu retry PUT dengan sha segar — maks maxAttempts percobaan
+   * total. Tanpa resolver, 409 dilempar apa adanya (perilaku lama).
+   */
+  async putText(path: string, text: string, message: string, sha?: string,
+    onConflict?: PutTextConflictResolver, maxAttempts = 3): Promise<void> {
+    let currentText = text;
+    let currentSha = sha;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.putFile(path, textToB64(currentText), message, currentSha);
+      } catch (err) {
+        if (!(err instanceof GitHubPutConflictError) || !onConflict
+          || attempt >= maxAttempts) throw err;
+        const fresh = await this.getFile(path);
+        if (!fresh) throw err;
+        const next = await onConflict(fresh);
+        if (next === null) return; // isi segar sudah sesuai, tidak usah tulis
+        currentText = next;
+        currentSha = fresh.sha;
+      }
+    }
   }
-  /** Upload biner (video hasil / still) — base64 via contents API (maks ~100MB). */
+  /** Upload biner (video hasil / still) — base64 via contents API (maks ~100MB).
+   *  Kena 409 (file berubah antara GET sha dan PUT): refetch sha, retry 3x. */
   async putBinary(path: string, bytes: Uint8Array, message: string): Promise<void> {
-    const existing = await this.getFile(path).catch(() => null);
-    return this.putFile(path, b64encode(bytes), message, existing?.sha);
+    for (let attempt = 1; ; attempt++) {
+      const existing = await this.getFile(path).catch(() => null);
+      try {
+        return await this.putFile(path, b64encode(bytes), message, existing?.sha);
+      } catch (err) {
+        if (!(err instanceof GitHubPutConflictError) || attempt >= 3) throw err;
+      }
+    }
   }
   rawUrl(path: string): string {
     return `https://raw.githubusercontent.com/${this.cfg.repo}/${this.cfg.branch ?? "main"}/${path}`;

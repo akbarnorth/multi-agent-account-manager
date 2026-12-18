@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { applyQueueResets, GitHubQueueClient, isQueueReset, markQueueDispatched, mergeLocalIntoQueue, parseQueue, pendingDispatch, textToB64 } from "./bridge.ts";
+import { applyQueueResets, GitHubPutConflictError, GitHubQueueClient, isQueueReset, markQueueDispatched, mergeLocalIntoQueue, parseQueue, pendingDispatch, textToB64 } from "./bridge.ts";
 const job = (id, status, extra = {}) => ({ v: 1, kind: "video_job", id, niche: "gelang",
   product: id, still: "", prompt: "p", rules: [], status, assignee: null, attempts: [],
   resultFile: null, telegramMessageId: null, createdAtMs: 1, updatedAtMs: 1,
@@ -91,4 +91,97 @@ const qDispatched = { v: 1, jobs: [job("r", "queued", { dispatchedAtMs: 8000, up
 assert.equal(isQueueReset(qDispatched.jobs[0], localClaimed[0]), false);
 // catatan dispatched basi tanpa job lokal ikut dibersihkan (unmark)
 assert.deepEqual(applyQueueResets(qReset, [], new Set(["s"])).resetIds, ["s"]);
+// PUT 409 (sha berubah: koordinator push di antara GET dan PUT) ->
+// refetch segar, resolver re-merge status lokal ke isi segar, retry sha segar.
+{
+  const freshText = JSON.stringify({ v: 1, jobs: [job("a", "queued"), job("b", "queued")] });
+  const puts = [];
+  let putCount = 0;
+  const fetch409 = (url, init = {}) => {
+    if (init.method === "PUT") {
+      putCount++;
+      puts.push(JSON.parse(init.body));
+      if (putCount === 1)
+        return Promise.resolve({ status: 409, ok: false,
+          text: () => Promise.resolve('{"message":"queue/jobs.json does not match abc"}') });
+      return Promise.resolve({ status: 200, ok: true, text: () => Promise.resolve("{}") });
+    }
+    return Promise.resolve({ status: 200, ok: true,
+      json: () => Promise.resolve({ content: Buffer.from(freshText).toString("base64"), sha: "sha-baru" }) });
+  };
+  const c = new GitHubQueueClient({ token: "t", repo: "o/r", groupId: "g" }, fetch409);
+  const local = [job("a", "claimed", { assignee: "w1", attempts: ["w1"], updatedAtMs: 99 })];
+  await c.putText("queue/jobs.json", JSON.stringify({ v: 1, jobs: [job("a", "claimed")] }),
+    "bridge: dispatch a", "sha-lama",
+    (fresh) => JSON.stringify(mergeLocalIntoQueue(parseQueue(fresh.text), local).queue, null, 1));
+  assert.equal(putCount, 2);
+  assert.equal(puts[0].sha, "sha-lama");
+  assert.equal(puts[1].sha, "sha-baru");
+  const written = parseQueue(Buffer.from(puts[1].content, "base64").toString());
+  assert.deepEqual(written.jobs.map((j) => j.id), ["a", "b"]); // job baru koordinator tidak ketimpa
+  assert.equal(written.jobs[0].status, "claimed");
+  assert.equal(written.jobs[0].assignee, "w1");
+}
+// 409 terus-menerus: berhenti setelah 3 percobaan PUT, error tetap dilempar.
+{
+  let puts = 0, gets = 0;
+  const fetchAlways409 = (url, init = {}) => {
+    if (init.method === "PUT") {
+      puts++;
+      return Promise.resolve({ status: 409, ok: false, text: () => Promise.resolve("conflict") });
+    }
+    gets++;
+    return Promise.resolve({ status: 200, ok: true,
+      json: () => Promise.resolve({ content: Buffer.from("{}").toString("base64"), sha: `s${gets}` }) });
+  };
+  const c = new GitHubQueueClient({ token: "t", repo: "o/r", groupId: "g" }, fetchAlways409);
+  await assert.rejects(
+    c.putText("queue/jobs.json", "x", "m", "s0", () => "y"),
+    (e) => e instanceof GitHubPutConflictError && e.status === 409);
+  assert.equal(puts, 3);
+  assert.equal(gets, 2);
+}
+// resolver null (isi segar sudah sesuai) -> tidak ada PUT kedua.
+{
+  let puts = 0;
+  const fetch409Once = (url, init = {}) => {
+    if (init.method === "PUT") {
+      puts++;
+      return Promise.resolve({ status: 409, ok: false, text: () => Promise.resolve("conflict") });
+    }
+    return Promise.resolve({ status: 200, ok: true,
+      json: () => Promise.resolve({ content: Buffer.from("{}").toString("base64"), sha: "s1" }) });
+  };
+  const c = new GitHubQueueClient({ token: "t", repo: "o/r", groupId: "g" }, fetch409Once);
+  await c.putText("queue/jobs.json", "x", "m", "s0", () => null);
+  assert.equal(puts, 1);
+}
+// error non-409 tidak di-retry.
+{
+  let puts = 0;
+  const fetch500 = () => { puts++;
+    return Promise.resolve({ status: 500, ok: false, text: () => Promise.resolve("boom") }); };
+  const c = new GitHubQueueClient({ token: "t", repo: "o/r", groupId: "g" }, fetch500);
+  await assert.rejects(c.putText("queue/jobs.json", "x", "m", "s0", () => "y"), /HTTP 500/);
+  assert.equal(puts, 1);
+}
+// putBinary kena 409 sekali -> refetch sha lalu retry berhasil.
+{
+  let puts = 0, gets = 0;
+  const fetchBin = (url, init = {}) => {
+    if (init.method === "PUT") {
+      puts++;
+      return Promise.resolve(puts === 1
+        ? { status: 409, ok: false, text: () => Promise.resolve("conflict") }
+        : { status: 200, ok: true, text: () => Promise.resolve("{}") });
+    }
+    gets++;
+    return Promise.resolve({ status: 200, ok: true,
+      json: () => Promise.resolve({ content: Buffer.from("lama").toString("base64"), sha: `s${gets}` }) });
+  };
+  const c = new GitHubQueueClient({ token: "t", repo: "o/r", groupId: "g" }, fetchBin);
+  await c.putBinary("results/a.mp4", new Uint8Array([1, 2, 3]), "hasil a");
+  assert.equal(puts, 2);
+  assert.equal(gets, 2);
+}
 console.log("bridge.test OK");

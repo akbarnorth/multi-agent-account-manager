@@ -1038,6 +1038,25 @@ function setBridgeStatus(text: string): void {
   const el = document.getElementById("vb-status");
   if (el) el.textContent = bridgeLastStatus;
 }
+// Re-merge pasca-409 tidak boleh menghilangkan tanda yang sudah dibuat
+// tick ini di antrean lokal: dispatchedAtMs/still hasil dispatch dan
+// resultFile results/ hasil upload video.
+function preserveQueueMarks(
+  merged: ReturnType<typeof parseQueue>, snapshot: ReturnType<typeof parseQueue>,
+): ReturnType<typeof parseQueue> {
+  const byId = new Map(snapshot.jobs.map((q) => [q.id, q]));
+  return { v: 1, jobs: merged.jobs.map((q) => {
+    const s = byId.get(q.id);
+    if (!s) return q;
+    const next = { ...q };
+    if (s.dispatchedAtMs && q.status === "claimed") {
+      next.dispatchedAtMs = s.dispatchedAtMs;
+      next.still = s.still;
+    }
+    if (s.resultFile?.startsWith("results/")) next.resultFile = s.resultFile;
+    return next;
+  }) };
+}
 async function bridgeTick(): Promise<void> {
   const cfg = loadBridgeConfig();
   if (!cfg) { setBridgeStatus("belum diatur: isi token + pilih grup lalu Simpan"); return; }
@@ -1125,10 +1144,30 @@ async function bridgeTick(): Promise<void> {
         queue = markQueueDispatched(queue, job.id, res.workerUuid, stillRef);
         // Tulis balik status claimed/dispatchedAtMs SEKARANG juga, jangan
         // menunggu akhir tick (kegagalan di langkah lain tidak boleh
-        // membatalkan pencatatan dispatch ini).
+        // membatalkan pencatatan dispatch ini). Kena 409 (koordinator push
+        // reset/job baru di antara GET dan PUT): refetch antrean segar,
+        // re-merge status lokal + tandai dispatch ini di atasnya, retry —
+        // jangan menimpa perubahan koordinator dengan antrean basi tick ini.
         const fresh = await client.getFile("queue/jobs.json");
         if (fresh) await client.putText("queue/jobs.json",
-          JSON.stringify(queue, null, 1), `bridge: dispatch ${job.id}`, fresh.sha);
+          JSON.stringify(queue, null, 1), `bridge: dispatch ${job.id}`, fresh.sha,
+          (freshFile) => {
+            const freshQueue = parseQueue(freshFile.text);
+            const freshJob = freshQueue.jobs.find((q) => q.id === job.id);
+            let merged = preserveQueueMarks(
+              mergeLocalIntoQueue(freshQueue, videoJobs).queue, queue);
+            // Reset koordinator yang lebih baru dari dispatch ini menang:
+            // jangan tulis balik claimed, tick berikutnya dispatch ulang.
+            const resetByCoordinator = freshJob?.status === "queued"
+              && !freshJob.assignee && !freshJob.dispatchedAtMs
+              && freshJob.updatedAtMs > res.job.updatedAtMs;
+            if (!resetByCoordinator)
+              merged = markQueueDispatched(merged, job.id, res.workerUuid, stillRef,
+                queue.jobs.find((q) => q.id === job.id)?.dispatchedAtMs ?? undefined);
+            queue = merged;
+            const text = JSON.stringify(merged, null, 1);
+            return text === freshFile.text.trim() ? null : text;
+          });
         setBridgeStatus(`job ${job.id} terkirim ke ${res.workerAlias}, menunggu hasil…`);
       } else {
         setBridgeStatus(`job ${job.id} belum ada worker eligible (semua limit/sudah coba)`);
@@ -1153,7 +1192,15 @@ async function bridgeTick(): Promise<void> {
     const finalText = JSON.stringify(queue, null, 1);
     const current = await client.getFile("queue/jobs.json");
     if (current && JSON.stringify(parseQueue(current.text)) !== JSON.stringify(queue)) {
-      await client.putText("queue/jobs.json", finalText, "bridge: update status job", current.sha);
+      // Kena 409: refetch antrean segar, re-merge status lokal ke atasnya
+      // (job baru/reset koordinator tidak ketimpa), retry maks 3x.
+      await client.putText("queue/jobs.json", finalText, "bridge: update status job",
+        current.sha, (freshFile) => {
+          queue = preserveQueueMarks(
+            mergeLocalIntoQueue(parseQueue(freshFile.text), videoJobs).queue, queue);
+          const text = JSON.stringify(queue, null, 1);
+          return text === freshFile.text.trim() ? null : text;
+        });
     }
     const counts = queue.jobs.map((j) => `${j.id}:${j.status}`).join(", ") || "antrean kosong";
     if (!pending.length) setBridgeStatus(`aktif, antrean: ${counts}`);
