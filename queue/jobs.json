@@ -30,7 +30,7 @@
    "id": "20261218-gelang_rantai_rosegold",
    "niche": "gelang",
    "product": "gelang_rantai_rosegold",
-   "still": "",
+   "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-gelang_rantai_rosegold.jpg",
    "stillB64": "queue/stills/20261218-gelang_rantai_rosegold.b64.txt",
    "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: wanita terlihat aktif mendemonstrasikan gelang secara diam di toko perhiasan mewah, memutar pergelangan menangkap cahaya, satu tangan saja menyentuh gelang secara konsisten, tanpa suara/voice, tanpa teks overlay, desain gelang persis seperti foto. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
    "rules": [
@@ -38,14 +38,14 @@
     "10s",
     "no-voice"
    ],
-   "status": "queued",
-   "assignee": null,
+   "status": "claimed",
+   "assignee": "f57b7c2d-f74b-419d-ab05-f4b8fe8cf532",
    "attempts": [],
    "resultFile": null,
    "telegramMessageId": null,
    "createdAtMs": 1797602787801,
-   "updatedAtMs": 1797602787801,
-   "dispatchedAtMs": null
+   "updatedAtMs": 1797602835107,
+   "dispatchedAtMs": 1797602835107
   },
   {
    "v": 1,
@@ -122,7 +122,7 @@
    "id": "20261218-gelang_zodiak_sagittarius",
    "niche": "gelang",
    "product": "gelang_zodiak_sagittarius",
-   "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-gelang_zodiak_sagittarius.jpg",
+   "still": "",
    "stillB64": "queue/stills/20261218-gelang_zodiak_sagittarius.b64.txt",
    "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: wanita terlihat aktif mendemonstrasikan gelang secara diam di toko perhiasan mewah, memutar pergelangan menangkap cahaya, satu tangan saja menyentuh gelang secara konsisten, tanpa suara/voice, tanpa teks overlay, desain gelang persis seperti foto. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
    "rules": [
@@ -130,14 +130,14 @@
     "10s",
     "no-voice"
    ],
-   "status": "claimed",
-   "assignee": "f57b7c2d-f74b-419d-ab05-f4b8fe8cf532",
+   "status": "queued",
+   "assignee": null,
    "attempts": [],
    "resultFile": null,
    "telegramMessageId": null,
    "createdAtMs": 1797602788261,
-   "updatedAtMs": 1797602894392,
-   "dispatchedAtMs": 1797602894392
+   "updatedAtMs": 1797602788261,
+   "dispatchedAtMs": null
   },
   {
    "v": 1,
@@ -214,7 +214,7 @@
    "id": "20261218-snack_mie_walwel_wol_a",
    "niche": "snack",
    "product": "snack_mie_walwel_wol_a",
-   "still": "",
+   "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-snack_mie_walwel_wol_a.jpg",
    "stillB64": "queue/stills/20261218-snack_mie_walwel_wol_a.b64.txt",
    "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: TANPA model/wajah/orang, hanya satu tangan memegang kemasan dari kiri bawah, tangan memiringkan kemasan pelan, kemasan terlihat penuh, kemasan sama di background meja kayu terang, JANGAN tambahkan label/logo/teks baru, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
    "rules": [
@@ -222,14 +222,14 @@
     "10s",
     "no-voice"
    ],
-   "status": "queued",
-   "assignee": null,
+   "status": "claimed",
+   "assignee": "f57b7c2d-f74b-419d-ab05-f4b8fe8cf532",
    "attempts": [],
    "resultFile": null,
    "telegramMessageId": null,
    "createdAtMs": 1797602788672,
-   "updatedAtMs": 1797602788672,
-   "dispatchedAtMs": null
+   "updatedAtMs": 1797602955640,
+   "dispatchedAtMs": 1797602955640
   },
   {
    "v": 1,
