@@ -1104,11 +1104,17 @@ function mountBridgePanel(): void {
     `<button id="vb-save" style="width:100%">Simpan & aktifkan</button>`;
   document.body.appendChild(panel);
   const select = panel.querySelector<HTMLSelectElement>("#vb-group")!;
+  let lastGroupsKey = "";
   const fillGroups = () => {
     const groups = snapshot?.groupChats ?? [];
+    const key = groups.map((g) => `${g.id}\u0000${g.name}`).join("\u0001");
+    if (key === lastGroupsKey) return; // jangan rebuild: pilihan user jangan ke-reset
+    lastGroupsKey = key;
+    const prev = select.value || cfg?.groupId || "";
     select.innerHTML = groups.map((g) =>
-      `<option value="${g.id}" ${cfg?.groupId === g.id ? "selected" : ""}>${g.name}</option>`).join("")
+      `<option value="${g.id}">${g.name}</option>`).join("")
       || `<option value="">(buat grup dulu)</option>`;
+    if (prev && groups.some((g) => g.id === prev)) select.value = prev;
   };
   fillGroups();
   setInterval(fillGroups, 5000);
