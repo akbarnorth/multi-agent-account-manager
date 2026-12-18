@@ -10,6 +10,7 @@ import {
   scanGroupReplies,
 } from "./video-jobs/relay";
 import type { VideoJob } from "./video-jobs/protocol";
+import { GitHubQueueClient, loadBridgeConfig, mergeLocalIntoQueue, parseQueue, pendingDispatch, saveBridgeConfig } from "./video-jobs/bridge";
 import "./styles.css";
 import type {
   AccountKey,
@@ -1021,6 +1022,107 @@ function scanVideoJobReplies(): void {
     return res;
   },
 };
+// --- Bridge GitHub-queue (antar-Muse tanpa relay manual) ---
+// Panel kecil: paste token GitHub sekali + repo + pilih grup. Setelah itu
+// aplikasi polling queue/jobs.json, dispatch otomatis ke worker, upload
+// hasil ke results/<id>.mp4, update status. Token hanya di localStorage.
+let bridgeBusy = false;
+const bridgeUploaded = new Set<string>();
+async function bridgeTick(): Promise<void> {
+  const cfg = loadBridgeConfig();
+  if (!cfg || !snapshot || bridgeBusy) return;
+  bridgeBusy = true;
+  try {
+    const client = new GitHubQueueClient(cfg);
+    const file = await client.getFile("queue/jobs.json");
+    if (!file) return;
+    let queue = parseQueue(file.text);
+    // 1) dispatch job queued baru ke grup worker
+    const localIds = new Set(videoJobs.map((j) => j.id));
+    for (const job of pendingDispatch(queue, localIds)) {
+      let stillRef = job.still;
+      if (job.stillB64) {
+        // still datang sebagai teks base64 (connector koordinator teks saja):
+        // aplikasi upload jpg aslinya, worker ambil dari raw URL publik.
+        const b64 = await client.getFile(job.stillB64);
+        if (b64) {
+          const bin = atob(b64.text.replace(/\s/g, ""));
+          const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+          const stillPath = `queue/stills/${job.id}.jpg`;
+          await client.putBinary(stillPath, bytes, `still ${job.id}`);
+          stillRef = client.rawUrl(stillPath);
+        }
+      }
+      const res = await dispatchJobToGroup(invoke, snapshot, cfg.groupId,
+        { ...job, still: stillRef });
+      if (res) {
+        videoJobs = [...videoJobs.filter((j) => j.id !== job.id), res.job];
+        saveJobs(videoJobs);
+        queue = { v: 1, jobs: queue.jobs.map((q) => q.id === job.id
+          ? { ...q, dispatchedAtMs: Date.now(), assignee: res.workerUuid, still: stillRef } : q) };
+      }
+    }
+    // 2) upload video hasil job done yang belum terupload
+    for (const job of videoJobs) {
+      if (job.status !== "done" || !job.resultFile || bridgeUploaded.has(job.id)) continue;
+      if (!/^https?:\/\//.test(job.resultFile)) continue;
+      const res = await fetch(job.resultFile);
+      if (!res.ok) continue;
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      await client.putBinary(`results/${job.id}.mp4`, bytes, `hasil video ${job.id}`);
+      bridgeUploaded.add(job.id);
+      queue = { v: 1, jobs: queue.jobs.map((q) => q.id === job.id
+        ? { ...q, status: "done" as const, resultFile: `results/${job.id}.mp4`,
+            updatedAtMs: Date.now() } : q) };
+    }
+    // 3) tulis balik status (claim/limit/fail/done) bila berubah
+    const merged = mergeLocalIntoQueue(queue, videoJobs);
+    const finalText = JSON.stringify(merged.queue, null, 1);
+    if (finalText !== file.text.trim() && JSON.stringify(queue) !== JSON.stringify(parseQueue(file.text)) || merged.changed) {
+      const fresh = await client.getFile("queue/jobs.json");
+      if (fresh) await client.putText("queue/jobs.json", finalText, "bridge: update status job", fresh.sha);
+    }
+  } catch (err) {
+    console.warn("[video-bridge]", err);
+  } finally {
+    bridgeBusy = false;
+  }
+}
+setInterval(() => { void bridgeTick(); }, 20000);
+function mountBridgePanel(): void {
+  if (document.getElementById("maam-video-bridge")) return;
+  const cfg = loadBridgeConfig();
+  const panel = document.createElement("div");
+  panel.id = "maam-video-bridge";
+  panel.style.cssText = "position:fixed;right:10px;bottom:10px;z-index:9999;background:#111;color:#eee;" +
+    "border:1px solid #444;border-radius:10px;padding:10px;font:12px system-ui;max-width:280px";
+  panel.innerHTML =
+    `<b>Bridge Video Antar-Muse</b><div id="vb-status">${cfg ? "aktif: " + cfg.repo : "belum diatur"}</div>` +
+    `<input id="vb-token" type="password" placeholder="Token GitHub (fine-grained, repo ini saja)" style="width:100%;margin:4px 0">` +
+    `<input id="vb-repo" placeholder="owner/repo" value="${cfg?.repo ?? "akbarnorth/multi-agent-account-manager"}" style="width:100%;margin:4px 0">` +
+    `<select id="vb-group" style="width:100%;margin:4px 0"></select>` +
+    `<button id="vb-save" style="width:100%">Simpan & aktifkan</button>`;
+  document.body.appendChild(panel);
+  const select = panel.querySelector<HTMLSelectElement>("#vb-group")!;
+  const fillGroups = () => {
+    const groups = snapshot?.groupChats ?? [];
+    select.innerHTML = groups.map((g) =>
+      `<option value="${g.id}" ${cfg?.groupId === g.id ? "selected" : ""}>${g.name}</option>`).join("")
+      || `<option value="">(buat grup dulu)</option>`;
+  };
+  fillGroups();
+  setInterval(fillGroups, 5000);
+  panel.querySelector<HTMLButtonElement>("#vb-save")!.onclick = () => {
+    const token = panel.querySelector<HTMLInputElement>("#vb-token")!.value.trim() || cfg?.token || "";
+    const repo = panel.querySelector<HTMLInputElement>("#vb-repo")!.value.trim();
+    const groupId = select.value;
+    if (!token || !repo || !groupId) { alert("Isi token, repo, dan pilih grup dulu"); return; }
+    saveBridgeConfig({ token, repo, groupId });
+    panel.querySelector("#vb-status")!.textContent = "aktif: " + repo;
+    void bridgeTick();
+  };
+}
+setTimeout(mountBridgePanel, 3000);
 let modal: ModalMode = { kind: "none" };
 let optimisticSwitching: AccountKey | null = null;
 let busy = false;

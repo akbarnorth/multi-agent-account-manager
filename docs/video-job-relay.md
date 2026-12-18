@@ -91,3 +91,32 @@ relay video-job fork ini.
 
 Kredit: proyek asli ldjx7/multi-agent-account-manager, terjemahan
 Indonesia mukhlish20/multi-agent-account-manager, lisensi Apache-2.0.
+
+## Bridge GitHub-queue (tanpa relay manual)
+
+Koordinator dan aplikasi tidak saling lihat langsung, jadi repo GitHub
+dipakai sebagai antrean bersama:
+
+1. Koordinator push `queue/jobs.json` + `queue/stills/<id>.b64.txt`
+   (script `scripts/bridge-publish-job.mjs`).
+2. Aplikasi polling tiap 20 detik, mengubah still base64 jadi
+   `queue/stills/<id>.jpg` di repo, lalu dispatch JOB ke grup worker
+   otomatis (worker kuota terbesar). User tidak paste apa pun.
+3. Worker balas REPLY di grup; aplikasi scan balasan, upload video hasil
+   ke `results/<id>.mp4`, update status di `queue/jobs.json`.
+4. Koordinator jalanin `scripts/bridge-intake.mjs`: unduh hasil, kompres
+   720x1280, kirim Telegram, tandai delivered, push queue balik.
+
+### Setup sekali oleh user
+
+1. GitHub > Settings > Developer settings > Fine-grained tokens >
+   Generate: repository access hanya `akbarnorth/multi-agent-account-manager`,
+   permission Contents: Read and write. Token JANGAN dikirim ke chat.
+2. Install aplikasi versi bridge (build dari fork setelah push ini),
+   buka panel "Bridge Video Antar-Muse" di kanan bawah, paste token,
+   repo sudah terisi, pilih grup "Tim Video Affiliate", Simpan & aktifkan.
+3. Selesai. Setelah itu job mengalir sendiri; aplikasi harus terbuka
+   (boleh di background) supaya polling jalan.
+
+Catatan: repo publik, jadi still dan video hasil di `queue/`/`results/`
+bisa dilihat publik. Token hanya tersimpan lokal di aplikasi.
