@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { mergeLocalIntoQueue, parseQueue, pendingDispatch, textToB64 } from "./bridge.ts";
+import { GitHubQueueClient, mergeLocalIntoQueue, parseQueue, pendingDispatch, textToB64 } from "./bridge.ts";
 const job = (id, status, extra = {}) => ({ v: 1, kind: "video_job", id, niche: "gelang",
   product: id, still: "", prompt: "p", rules: [], status, assignee: null, attempts: [],
   resultFile: null, telegramMessageId: null, createdAtMs: 1, updatedAtMs: 1,
@@ -21,4 +21,14 @@ const q3 = { v: 1, jobs: [job("a", "delivered", { telegramMessageId: 9 })] };
 assert.equal(mergeLocalIntoQueue(q3, [job("a", "queued")]).queue.jobs[0].status, "delivered");
 assert.equal(Buffer.from(textToB64("halo ✓"), "base64").toString(), "halo ✓");
 assert.throws(() => parseQueue('{"v":2,"jobs":[]}'));
+// fetch global tanpa bind: di webview, this.fetchFn(...) melempar
+// "Illegal invocation" bila this bukan Window. Client harus memanggilnya
+// dengan this = globalThis.
+function windowFetch() {
+  if (this !== globalThis) throw new TypeError("Illegal invocation");
+  return Promise.resolve({ status: 404, ok: false });
+}
+const client = new GitHubQueueClient(
+  { token: "t", repo: "o/r", groupId: "g" }, windowFetch);
+assert.equal(await client.getFile("queue/jobs.json"), null);
 console.log("bridge.test OK");

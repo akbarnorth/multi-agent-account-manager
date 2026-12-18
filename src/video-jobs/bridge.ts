@@ -94,9 +94,12 @@ export function textToB64(text: string): string {
 export class GitHubQueueClient {
   private cfg: BridgeConfig;
   private fetchFn: typeof fetch;
-  constructor(cfg: BridgeConfig, fetchFn: typeof fetch = fetch) {
+  constructor(cfg: BridgeConfig,
+    fetchFn: typeof fetch = (input, init) => fetch(input, init)) {
     this.cfg = cfg;
-    this.fetchFn = fetchFn;
+    // Jangan simpan fetch global tanpa bind: this.fetchFn(...) di webview
+    // melempar "Illegal invocation" karena this-nya bukan Window.
+    this.fetchFn = (input, init) => fetchFn.call(globalThis, input, init);
   }
   private url(path: string) {
     return `https://api.github.com/repos/${this.cfg.repo}/contents/${path}`;
