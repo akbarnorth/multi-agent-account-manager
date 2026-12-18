@@ -94,6 +94,55 @@ export function unmarkDispatched(id: string): void {
   } catch { /* abaikan */ }
 }
 
+/**
+ * Reset antrean oleh koordinator: job di queue kembali queued tanpa
+ * assignee/dispatchedAtMs DAN updatedAtMs-nya lebih baru dari job lokal.
+ * Artinya koordinator sengaja melepas assignment lama (mis. semua job
+ * numpuk di satu worker) supaya aplikasi dispatch ulang / bagi rata.
+ * Tanpa penanganan ini, catatan dispatched lokal + status claimed lokal
+ * memblokir dispatch ulang selamanya, dan merge menulis balik claimed.
+ */
+export function isQueueReset(q: BridgeJob, local: VideoJob | undefined): boolean {
+  return q.status === "queued" && !q.assignee && !q.dispatchedAtMs
+    && !!local && q.updatedAtMs > local.updatedAtMs;
+}
+
+/**
+ * Terapkan reset antrean ke job lokal: status kembali queued, assignee
+ * dilepas, attempts/resultFile mengikuti queue, updatedAtMs disamakan
+ * dengan queue (supaya reset yang sama tidak terdeteksi berulang).
+ * Mengembalikan id yang ter-reset; pemanggil wajib unmarkDispatched(id)
+ * untuk tiap id itu. Job tanpa lokal tapi id-nya masih tercatat dispatched
+ * juga dianggap reset (catatan basi harus dibersihkan, kalau tidak job
+ * tidak akan pernah didispatch); job baru biasa tidak ikut ter-reset.
+ */
+export function applyQueueResets(
+  queue: QueueFile,
+  local: VideoJob[],
+  dispatchedIds: Set<string> = new Set(),
+): { jobs: VideoJob[]; resetIds: string[] } {
+  const queueById = new Map(queue.jobs.map((q) => [q.id, q]));
+  const localById = new Map(local.map((j) => [j.id, j]));
+  const resetIds: string[] = [];
+  for (const q of queue.jobs) {
+    const l = localById.get(q.id);
+    if (isQueueReset(q, l)
+      || (q.status === "queued" && !q.assignee && !q.dispatchedAtMs
+        && !l && dispatchedIds.has(q.id)))
+      resetIds.push(q.id);
+  }
+  if (!resetIds.length) return { jobs: local, resetIds };
+  const resetSet = new Set(resetIds);
+  const jobs = local.map((j) => {
+    if (!resetSet.has(j.id)) return j;
+    const q = queueById.get(j.id)!;
+    return { ...j, status: "queued" as const, assignee: null,
+      attempts: [...q.attempts], resultFile: q.resultFile,
+      updatedAtMs: q.updatedAtMs };
+  });
+  return { jobs, resetIds };
+}
+
 /** Tandai job sudah terkirim ke worker: status claimed + dispatchedAtMs. */
 export function markQueueDispatched(
   queue: QueueFile, id: string, workerUuid: string, still: string, nowMs = Date.now(),
@@ -111,6 +160,9 @@ export function mergeLocalIntoQueue(queue: QueueFile, local: VideoJob[]): { queu
   const jobs = queue.jobs.map((q) => {
     const l = byId.get(q.id);
     if (!l || q.status === "delivered") return q;
+    // Reset koordinator lebih baru dari lokal: queue menang apa adanya,
+    // jangan tulis balik status claimed/assignee lama dari lokal.
+    if (isQueueReset(q, l)) return q;
     const next: BridgeJob = { ...q, status: l.status, assignee: l.assignee,
       attempts: l.attempts, updatedAtMs: Math.max(q.updatedAtMs, l.updatedAtMs) };
     // dispatchedAtMs tidak boleh hilang/berkurang saat merge; job yang sudah

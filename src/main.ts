@@ -10,7 +10,7 @@ import {
   scanGroupReplies,
 } from "./video-jobs/relay";
 import type { VideoJob } from "./video-jobs/protocol";
-import { GitHubQueueClient, loadBridgeConfig, loadDispatchedIds, markDispatched, markQueueDispatched, mergeLocalIntoQueue, parseQueue, pendingDispatch, saveBridgeConfig, unmarkDispatched } from "./video-jobs/bridge";
+import { applyQueueResets, GitHubQueueClient, loadBridgeConfig, loadDispatchedIds, markDispatched, markQueueDispatched, mergeLocalIntoQueue, parseQueue, pendingDispatch, saveBridgeConfig, unmarkDispatched } from "./video-jobs/bridge";
 import { collectGalleryVideos } from "./video-jobs/gallery";
 import "./styles.css";
 import type {
@@ -1054,6 +1054,16 @@ async function bridgeTick(): Promise<void> {
     const file = await client.getFile("queue/jobs.json");
     if (!file) { setBridgeStatus("ERROR: queue/jobs.json tidak ditemukan di repo"); return; }
     let queue = parseQueue(file.text);
+    // 0) reset antrean dari koordinator (queued + assignee/dispatchedAtMs
+    // kosong + lebih baru dari lokal): lepas status claimed lokal dan
+    // catatan dispatched, supaya job bisa didispatch ulang / dibagi rata.
+    const resets = applyQueueResets(queue, videoJobs, loadDispatchedIds());
+    if (resets.resetIds.length) {
+      videoJobs = resets.jobs;
+      saveJobs(videoJobs);
+      for (const id of resets.resetIds) unmarkDispatched(id);
+      setBridgeStatus(`antrean direset koordinator: ${resets.resetIds.join(", ")}, dispatch ulang…`);
+    }
     // 1) dispatch job queued baru ke grup worker
     const localStatus = new Map(videoJobs.map((j) => [j.id, j.status]));
     const pending = pendingDispatch(queue, localStatus, loadDispatchedIds());

@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { GitHubQueueClient, markQueueDispatched, mergeLocalIntoQueue, parseQueue, pendingDispatch, textToB64 } from "./bridge.ts";
+import { applyQueueResets, GitHubQueueClient, isQueueReset, markQueueDispatched, mergeLocalIntoQueue, parseQueue, pendingDispatch, textToB64 } from "./bridge.ts";
 const job = (id, status, extra = {}) => ({ v: 1, kind: "video_job", id, niche: "gelang",
   product: id, still: "", prompt: "p", rules: [], status, assignee: null, attempts: [],
   resultFile: null, telegramMessageId: null, createdAtMs: 1, updatedAtMs: 1,
@@ -56,4 +56,39 @@ const yLimit = mLimit.queue.jobs.find((j) => j.id === "y");
 assert.equal(yLimit.status, "queued");
 assert.equal(yLimit.dispatchedAtMs, null);
 assert.deepEqual(pendingDispatch(mLimit.queue, new Map()).map((j) => j.id), ["x", "y"]);
+// reset antrean koordinator: queue queued + assignee/dispatchedAtMs null +
+// updatedAtMs lebih baru dari lokal claimed -> lokal direset, boleh dispatch
+// ulang setelah catatan dispatched di-unmark, merge tidak menulis balik claimed.
+const qReset = { v: 1, jobs: [job("r", "queued", { updatedAtMs: 5000 }),
+  job("s", "queued", { updatedAtMs: 5000 })] };
+const localClaimed = [job("r", "claimed", { assignee: "w1", attempts: ["w1"], updatedAtMs: 1000 })];
+assert.equal(isQueueReset(qReset.jobs[0], localClaimed[0]), true);
+const reset = applyQueueResets(qReset, localClaimed, new Set(["r"]));
+assert.deepEqual(reset.resetIds, ["r"]); // s job baru biasa, bukan reset
+assert.equal(reset.jobs[0].status, "queued");
+assert.equal(reset.jobs[0].assignee, null);
+assert.deepEqual(reset.jobs[0].attempts, []);
+assert.equal(reset.jobs[0].updatedAtMs, 5000);
+// sebelum unmark: masih terblokir catatan dispatched; sesudah unmark: jalan
+assert.deepEqual(pendingDispatch(qReset, new Map([["r", "queued"]]), new Set(["r"]))
+  .map((j) => j.id), ["s"]);
+assert.deepEqual(pendingDispatch(qReset, new Map([["r", "queued"]]), new Set())
+  .map((j) => j.id), ["r", "s"]);
+// merge dengan lokal basi (belum direset) tidak menimpa reset jadi claimed
+const mReset = mergeLocalIntoQueue(qReset, localClaimed);
+assert.equal(mReset.queue.jobs[0].status, "queued");
+assert.equal(mReset.queue.jobs[0].assignee, null);
+assert.equal(mReset.queue.jobs[0].dispatchedAtMs, null);
+assert.equal(mReset.changed, false);
+// bukan reset: queue tidak lebih baru dari lokal (mis. failover limit biasa)
+const qOld = { v: 1, jobs: [job("r", "queued", { updatedAtMs: 1000 })] };
+assert.equal(isQueueReset(qOld.jobs[0], localClaimed[0]), false);
+assert.deepEqual(applyQueueResets(qOld, localClaimed, new Set(["r"])).resetIds, []);
+// bukan reset: queue masih ada assignee/dispatchedAtMs walau lebih baru
+const qAssigned = { v: 1, jobs: [job("r", "queued", { assignee: "w1", updatedAtMs: 9000 })] };
+assert.equal(isQueueReset(qAssigned.jobs[0], localClaimed[0]), false);
+const qDispatched = { v: 1, jobs: [job("r", "queued", { dispatchedAtMs: 8000, updatedAtMs: 9000 })] };
+assert.equal(isQueueReset(qDispatched.jobs[0], localClaimed[0]), false);
+// catatan dispatched basi tanpa job lokal ikut dibersihkan (unmark)
+assert.deepEqual(applyQueueResets(qReset, [], new Set(["s"])).resetIds, ["s"]);
 console.log("bridge.test OK");
