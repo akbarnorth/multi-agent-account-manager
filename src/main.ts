@@ -11,8 +11,10 @@ import {
 } from "./video-jobs/relay";
 import type { VideoJob } from "./video-jobs/protocol";
 import { applyQueueResets, GitHubQueueClient, loadBridgeConfig, loadDispatchedIds, markDispatched, markQueueDispatched, mergeLocalIntoQueue, parseQueue, pendingDispatch, requeueTimedOutJobs, saveBridgeConfig, unmarkDispatched } from "./video-jobs/bridge";
-import { collectGalleryVideos } from "./video-jobs/gallery";
+import { allVideos, collectGalleryVideos, downloadFilename, isAllSelected, selectedVideos, toggleSelectAll, toggleSelection } from "./video-jobs/gallery";
+import type { GalleryVideo } from "./video-jobs/gallery";
 import { parseExcludedWorkerIds } from "./video-jobs/select";
+import { RelayClient, loadWebhookConfig, saveWebhookConfig, parseRelayEvent, relayJobToVideoJob } from "./video-jobs/webhook";
 import "./styles.css";
 import type {
   AccountKey,
@@ -1226,6 +1228,111 @@ async function bridgeTick(): Promise<void> {
   }
 }
 setInterval(() => { void bridgeTick(); }, 20000);
+
+// --- Bridge v2 realtime (Supabase + Cloudflare relay, tanpa polling) ---
+let webhookWs: WebSocket | null = null;
+let webhookReconnectMs = 2000;
+const webhookClaimed = new Set<string>(
+  JSON.parse(localStorage.getItem("maam.videoWebhook.claimed") || "[]"));
+function persistWebhookClaimed(): void {
+  try { localStorage.setItem("maam.videoWebhook.claimed",
+    JSON.stringify([...webhookClaimed])); } catch { /* abaikan */ }
+}
+async function webhookHandleJob(job: VideoJob): Promise<void> {
+  const cfg = loadWebhookConfig();
+  if (!cfg || !snapshot) return;
+  if (webhookClaimed.has(job.id)) return;
+  const client = new RelayClient(cfg);
+  const claimed = await client.claim(job.id).catch(() => null);
+  if (!claimed) return; // kalah claim / penuh 2 in-flight: diam
+  webhookClaimed.add(job.id); persistWebhookClaimed();
+  setBridgeStatus(`webhook: job ${job.id} ke-claim, dispatch ke grup…`);
+  let attachment: DirectUploadAttachment | null = null;
+  try {
+    const r = await fetch(claimed.still);
+    if (r.ok) {
+      const bytes = new Uint8Array(await r.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000)
+        bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      attachment = { name: `${job.id}.jpg`,
+        mimeType: r.headers.get("content-type")?.split(";")[0] || "image/jpeg",
+        dataBase64: btoa(bin), size: bytes.length };
+    }
+  } catch { /* tetap dispatch, status diperingatkan */ }
+  if (!attachment)
+    setBridgeStatus(`PERINGATAN webhook: still ${job.id} gagal dilampirkan`);
+  const res = await dispatchJobToGroup(invoke, snapshot, cfg.groupId,
+    { ...claimed, status: "queued", assignee: null },
+    { jobs: videoJobs, excludedWorkerIds: cfg.excludedWorkerIds,
+      attachments: attachment ? [attachment] : undefined });
+  if (res) {
+    videoJobs = [...videoJobs.filter((j) => j.id !== job.id), res.job];
+    saveJobs(videoJobs);
+    setBridgeStatus(`webhook: job ${job.id} ke ${res.workerAlias}, menunggu hasil…`);
+  } else {
+    webhookClaimed.delete(job.id); persistWebhookClaimed();
+    await client.report(job.id, "fail", "tidak ada worker eligible di aplikasi")
+      .catch(() => {});
+    setBridgeStatus(`webhook: job ${job.id} dilempar balik, tidak ada worker eligible`);
+  }
+}
+async function webhookUploadDone(): Promise<void> {
+  const cfg = loadWebhookConfig();
+  if (!cfg) return;
+  const client = new RelayClient(cfg);
+  for (const job of [...videoJobs]) {
+    if (!webhookClaimed.has(job.id)) continue;
+    if (job.status === "done" && job.resultFile && /^https?:\/\//.test(job.resultFile)) {
+      try {
+        const r = await fetch(job.resultFile);
+        if (!r.ok) continue;
+        await client.uploadResult(job.id, new Uint8Array(await r.arrayBuffer()));
+        webhookClaimed.delete(job.id); persistWebhookClaimed();
+        setBridgeStatus(`webhook: hasil ${job.id} terupload, koordinator kirim ke Telegram`);
+      } catch (e) {
+        setBridgeStatus(`ERROR webhook upload ${job.id}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    } else if (job.status === "limit" || job.status === "failed") {
+      await client.report(job.id, job.status === "limit" ? "limit" : "fail")
+        .catch(() => {});
+      webhookClaimed.delete(job.id); persistWebhookClaimed();
+      setBridgeStatus(`webhook: job ${job.id} ${job.status}, dilempar ke worker lain`);
+    }
+  }
+}
+setInterval(() => { void webhookUploadDone(); }, 15000);
+function connectWebhook(): void {
+  const cfg = loadWebhookConfig();
+  if (!cfg) return;
+  try { webhookWs?.close(); } catch { /* abaikan */ }
+  const ws = new WebSocket(new RelayClient(cfg).wsUrl());
+  webhookWs = ws;
+  ws.onopen = () => {
+    webhookReconnectMs = 2000;
+    setBridgeStatus("webhook realtime tersambung, menunggu job…");
+    void new RelayClient(cfg).queued()
+      .then(async (jobs) => { for (const j of jobs) await webhookHandleJob(j); })
+      .catch(() => {});
+  };
+  ws.onmessage = (ev) => {
+    const event = parseRelayEvent(String(ev.data));
+    if (event?.type === "job_available")
+      void webhookHandleJob(relayJobToVideoJob(event.job));
+  };
+  ws.onclose = () => {
+    if (webhookWs !== ws) return;
+    setBridgeStatus("webhook terputus, sambung ulang…");
+    setTimeout(connectWebhook, webhookReconnectMs);
+    webhookReconnectMs = Math.min(webhookReconnectMs * 2, 60000);
+  };
+  ws.onerror = () => { try { ws.close(); } catch { /* abaikan */ } };
+  setInterval(() => {
+    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" }));
+  }, 30000);
+}
+setTimeout(connectWebhook, 3500);
+
 function mountBridgePanel(): void {
   if (document.getElementById("maam-video-bridge")) return;
   const cfg = loadBridgeConfig();
@@ -1239,7 +1346,11 @@ function mountBridgePanel(): void {
     `<input id="vb-repo" placeholder="owner/repo" value="${cfg?.repo ?? "akbarnorth/multi-agent-account-manager"}" style="width:100%;margin:4px 0">` +
     `<select id="vb-group" style="width:100%;margin:4px 0"></select>` +
     `<input id="vb-excluded" placeholder="ID akun terlarang jadi worker (pisah koma)" value="${parseExcludedWorkerIds(cfg?.excludedWorkerIds).join(",")}" style="width:100%;margin:4px 0" title="Akun koordinator/Muse utama selalu terlarang; tambah ID lain di sini bila perlu">` +
-    `<button id="vb-save" style="width:100%">Simpan & aktifkan</button>` +
+    `<button id="vb-save" style="width:100%">Simpan & aktifkan (GitHub lama)</button>` +
+    `<hr style="border-color:#444"><b>Webhook realtime (baru)</b>` +
+    `<input id="vb-relay" placeholder="URL relay Cloudflare https://…workers.dev" value="${loadWebhookConfig()?.relayUrl ?? ""}" style="width:100%;margin:4px 0">` +
+    `<input id="vb-bridge-token" type="password" placeholder="BRIDGE_TOKEN relay" style="width:100%;margin:4px 0">` +
+    `<button id="vb-save-webhook" style="width:100%">Simpan & sambungkan webhook</button>` +
     `<button id="vb-gallery" style="width:100%;margin-top:6px">🎬 Galeri Hasil Video</button>`;
   document.body.appendChild(panel);
   const select = panel.querySelector<HTMLSelectElement>("#vb-group")!;
@@ -1269,10 +1380,25 @@ function mountBridgePanel(): void {
     setBridgeStatus("tersimpan, menghubungi GitHub…");
     void bridgeTick();
   };
+  panel.querySelector<HTMLButtonElement>("#vb-save-webhook")!.onclick = () => {
+    const relayUrl = panel.querySelector<HTMLInputElement>("#vb-relay")!.value.trim();
+    const bridgeToken = panel.querySelector<HTMLInputElement>("#vb-bridge-token")!.value.trim()
+      || loadWebhookConfig()?.bridgeToken || "";
+    const groupId = select.value;
+    if (!relayUrl || !bridgeToken || !groupId) {
+      alert("Isi URL relay, BRIDGE_TOKEN, dan pilih grup dulu"); return; }
+    const excludedWorkerIds = panel.querySelector<HTMLInputElement>("#vb-excluded")!.value
+      .split(/[\s,;]+/).map((v) => v.trim()).filter(Boolean);
+    saveWebhookConfig({ relayUrl, bridgeToken, groupId,
+      workerId: loadWebhookConfig()?.workerId || "", excludedWorkerIds });
+    setBridgeStatus("webhook tersimpan, menyambung…");
+    connectWebhook();
+  };
   panel.querySelector<HTMLButtonElement>("#vb-gallery")!.onclick = () => { void openVideoGallery(); };
 }
 // Galeri hasil video semua agen: lampiran video grup + job bridge selesai,
-// dikelompokkan per agen/worker. Klik video untuk putar, tautan untuk unduh.
+// dikelompokkan per agen/worker. Klik video untuk putar; centang + tombol
+// Download (per video / terpilih / semua) untuk unduh.
 async function openVideoGallery(): Promise<void> {
   document.getElementById("maam-video-gallery")?.remove();
   const agentName = (uuid: string | null): string =>
@@ -1293,6 +1419,20 @@ async function openVideoGallery(): Promise<void> {
       }
     } catch { /* galeri tetap tampil dari data lokal */ }
   }
+  const whCfg = loadWebhookConfig();
+  if (whCfg) {
+    try {
+      for (const v of await new RelayClient(whCfg).gallery()) {
+        jobs.push({ v: 1, kind: "video_job", id: v.id, niche: v.niche,
+          product: v.product, still: "", prompt: "", rules: [],
+          status: v.status === "delivered" ? "delivered" : "done",
+          assignee: v.assignee ?? null, attempts: [], resultFile: v.url,
+          telegramMessageId: v.telegram_message_id ?? null,
+          createdAtMs: Date.parse(v.created_at || "") || Date.now(),
+          updatedAtMs: Date.parse(v.updated_at || "") || Date.now() });
+      }
+    } catch { /* galeri tetap tampil dari grup/lokal */ }
+  }
   const groups = collectGalleryVideos(snapshot?.groupChats ?? [], jobs, agentName);
   const total = groups.reduce((n, g) => n + g.videos.length, 0);
   const overlay = document.createElement("div");
@@ -1308,22 +1448,131 @@ async function openVideoGallery(): Promise<void> {
     `<button id="vg-close" style="padding:6px 14px">Tutup ✕</button></div>` +
     (total === 0
       ? `<p style="color:#aaa">Belum ada video hasil generate dari agen mana pun. Video yang dikirim worker di grup dan job bridge yang selesai akan muncul di sini, dikelompokkan per agen.</p>`
-      : groups.map((g) =>
+      : `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px">` +
+        `<label style="display:flex;gap:6px;align-items:center;cursor:pointer">` +
+        `<input type="checkbox" id="vg-select-all"> Pilih Semua</label>` +
+        `<button id="vg-download-selected" disabled style="padding:6px 12px">⬇ Download Terpilih (0)</button>` +
+        `<button id="vg-download-all" style="padding:6px 12px">⬇ Download Semua</button>` +
+        `<span id="vg-download-status" aria-live="polite" style="color:#aaa"></span></div>` +
+        groups.map((g) =>
           `<h3 style="margin:18px 0 8px">${esc(g.agent)} <span style="color:#888;font-weight:normal">(${g.videos.length} video)</span></h3>` +
           `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px">` +
           g.videos.map((v) =>
             `<div style="background:#1d1d1d;border:1px solid #333;border-radius:10px;padding:8px">` +
+            `<label style="display:flex;gap:6px;align-items:center;cursor:pointer;margin-bottom:6px">` +
+            `<input type="checkbox" class="vg-select" data-id="${esc(v.id)}"> Pilih</label>` +
             `<video src="${esc(v.url)}" controls preload="metadata" playsinline ` +
             `style="width:100%;aspect-ratio:9/16;object-fit:cover;background:#000;border-radius:8px"></video>` +
             `<div style="margin-top:6px">${esc(v.label)}</div>` +
             `<div style="color:#888;font-size:11px">${esc(v.groupName)} · ${new Date(v.createdAtMs).toLocaleString("id-ID")}</div>` +
-            `<a href="${esc(v.url)}" download target="_blank" rel="noreferrer" style="color:#6cb6ff">⬇ Unduh / buka video</a>` +
+            `<button type="button" class="vg-download" data-id="${esc(v.id)}" ` +
+            `style="width:100%;margin-top:6px;padding:6px">⬇ Download</button>` +
             `</div>`).join("") +
           `</div>`).join("")) +
     `</div>`;
   document.body.appendChild(overlay);
   overlay.querySelector<HTMLButtonElement>("#vg-close")!.onclick = () => overlay.remove();
   overlay.addEventListener("click", (ev) => { if (ev.target === overlay) overlay.remove(); });
+
+  // --- Download galeri: fetch -> blob -> a[download], satu per satu ---
+  let selectedIds = new Set<string>();
+  let downloading = false;
+  const byId = new Map(allVideos(groups).map((v) => [v.id, v]));
+  const selectAllBox = overlay.querySelector<HTMLInputElement>("#vg-select-all");
+  const selectedBtn = overlay.querySelector<HTMLButtonElement>("#vg-download-selected");
+  const allBtn = overlay.querySelector<HTMLButtonElement>("#vg-download-all");
+  const statusEl = overlay.querySelector<HTMLElement>("#vg-download-status");
+  const setStatus = (s: string) => { if (statusEl) statusEl.textContent = s; };
+  const syncSelectionUI = () => {
+    const n = selectedVideos(groups, selectedIds).length;
+    if (selectedBtn) {
+      selectedBtn.textContent = `⬇ Download Terpilih (${n})`;
+      selectedBtn.disabled = downloading || n === 0;
+    }
+    if (allBtn) allBtn.disabled = downloading || total === 0;
+    if (selectAllBox) {
+      selectAllBox.checked = isAllSelected(groups, selectedIds);
+      selectAllBox.indeterminate = n > 0 && !selectAllBox.checked;
+      selectAllBox.disabled = downloading;
+    }
+    overlay.querySelectorAll<HTMLInputElement>(".vg-select").forEach((box) => {
+      box.checked = selectedIds.has(box.dataset.id ?? "");
+      box.disabled = downloading;
+    });
+    overlay.querySelectorAll<HTMLButtonElement>(".vg-download").forEach((btn) => {
+      btn.disabled = downloading;
+    });
+  };
+  const downloadOne = async (video: GalleryVideo): Promise<"download" | "opened" | "blocked"> => {
+    try {
+      const res = await fetch(video.url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      if (!blob.size) throw new Error("file kosong");
+      const objectUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objectUrl;
+      a.download = downloadFilename(video);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 4000);
+      return "download";
+    } catch {
+      // Fetch gagal (CORS / Android webview): serahkan ke browser/OS.
+      return window.open(video.url, "_blank", "noopener,noreferrer") ? "opened" : "blocked";
+    }
+  };
+  const downloadMany = async (videos: GalleryVideo[]): Promise<void> => {
+    if (downloading || !videos.length) return;
+    downloading = true;
+    syncSelectionUI();
+    let done = 0;
+    let opened = 0;
+    let blocked = 0;
+    try {
+      for (let i = 0; i < videos.length; i++) {
+        if (!overlay.isConnected) break; // galeri ditutup: berhenti
+        setStatus(`Mengunduh ${i + 1}/${videos.length}: ${videos[i].label}…`);
+        const result = await downloadOne(videos[i]);
+        if (result === "download") done++;
+        else if (result === "opened") opened++;
+        else blocked++;
+        if (i < videos.length - 1) {
+          await new Promise((r) => setTimeout(r, 350)); // jeda kecil antar unduhan
+        }
+      }
+      const parts = [`${done} terunduh`];
+      if (opened) parts.push(`${opened} dibuka di tab baru (fetch gagal/CORS)`);
+      if (blocked) parts.push(`${blocked} gagal dibuka (popup diblokir)`);
+      setStatus(`Selesai: ${parts.join(", ")}.`);
+    } finally {
+      downloading = false;
+      syncSelectionUI();
+    }
+  };
+  selectAllBox?.addEventListener("change", () => {
+    selectedIds = toggleSelectAll(groups, selectedIds);
+    syncSelectionUI();
+  });
+  selectedBtn?.addEventListener("click", () => {
+    void downloadMany(selectedVideos(groups, selectedIds));
+  });
+  allBtn?.addEventListener("click", () => { void downloadMany(allVideos(groups)); });
+  overlay.querySelectorAll<HTMLInputElement>(".vg-select").forEach((box) => {
+    box.addEventListener("change", () => {
+      const id = box.dataset.id;
+      if (id) selectedIds = toggleSelection(selectedIds, id, box.checked);
+      syncSelectionUI();
+    });
+  });
+  overlay.querySelectorAll<HTMLButtonElement>(".vg-download").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const video = btn.dataset.id ? byId.get(btn.dataset.id) : undefined;
+      if (video) void downloadMany([video]);
+    });
+  });
+  syncSelectionUI();
 }
 setTimeout(mountBridgePanel, 3000);
 let modal: ModalMode = { kind: "none" };

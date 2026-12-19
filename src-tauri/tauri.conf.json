@@ -12,13 +12,16 @@
   "app": {
     "windows": [],
     "security": {
-      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src ipc: http://ipc.localhost https://api.github.com https://raw.githubusercontent.com https:"
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src ipc: http://ipc.localhost https://api.github.com https://raw.githubusercontent.com https: wss:"
     }
   },
   "bundle": {
     "active": true,
     "shortDescription": "Pengelola Multi-Akun Asisten AI",
-    "targets": ["dmg", "nsis"],
+    "targets": [
+      "dmg",
+      "nsis"
+    ],
     "macOS": {
       "minimumSystemVersion": "14.0"
     },

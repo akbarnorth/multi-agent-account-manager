@@ -1,0 +1,21 @@
+name = "antar-muse-bridge"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Secrets — set with: npx wrangler secret put <NAME>
+#   SUPABASE_URL           https://<project-ref>.supabase.co
+#   SUPABASE_SERVICE_KEY   service_role key (Dashboard > Settings > API)
+#   BRIDGE_TOKEN           long random string you invent; same value in
+#                          pc-client/.env and coordinator/.env
+# Optional var (only if coordinator has a public HTTPS endpoint):
+# [vars]
+# COORDINATOR_WEBHOOK_URL = "https://..."
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]

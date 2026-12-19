@@ -80,3 +80,84 @@ export function collectGalleryVideos(
     }))
     .sort((a, b) => (b.videos[0]?.createdAtMs ?? 0) - (a.videos[0]?.createdAtMs ?? 0));
 }
+
+// --- Download galeri: helper murni (seleksi + nama file), UI di main.ts ---
+
+/** Semua video dari semua grup, urutan tampil galeri. */
+export function allVideos(groups: GalleryGroup[]): GalleryVideo[] {
+  return groups.flatMap((g) => g.videos);
+}
+
+/** Video terpilih saja, tetap urutan tampil galeri; id tak dikenal diabaikan. */
+export function selectedVideos(
+  groups: GalleryGroup[],
+  selectedIds: Iterable<string>,
+): GalleryVideo[] {
+  const selected = new Set(selectedIds);
+  return allVideos(groups).filter((v) => selected.has(v.id));
+}
+
+/**
+ * Balik status pilih satu video. Mengembalikan Set BARU (input tidak diubah).
+ * `force` untuk menyamakan dengan status checkbox: true = pilih, false = lepas.
+ */
+export function toggleSelection(
+  selectedIds: Iterable<string>,
+  id: string,
+  force?: boolean,
+): Set<string> {
+  const next = new Set(selectedIds);
+  if (force ?? !next.has(id)) next.add(id);
+  else next.delete(id);
+  return next;
+}
+
+/** True bila ada video dan semuanya terpilih. */
+export function isAllSelected(
+  groups: GalleryGroup[],
+  selectedIds: Iterable<string>,
+): boolean {
+  const videos = allVideos(groups);
+  if (!videos.length) return false;
+  const selected = new Set(selectedIds);
+  return videos.every((v) => selected.has(v.id));
+}
+
+/** Pilih semua; bila sudah semua terpilih, kosongkan pilihan. */
+export function toggleSelectAll(
+  groups: GalleryGroup[],
+  selectedIds: Iterable<string>,
+): Set<string> {
+  if (isAllSelected(groups, selectedIds)) return new Set();
+  return new Set(allVideos(groups).map((v) => v.id));
+}
+
+const VIDEO_EXT_RE = /\.(mp4|webm|mov|m4v)$/i;
+
+function sanitizeFilenamePart(raw: string, maxLen: number): string {
+  const clean = raw
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "") // buang diakritik hasil NFKD
+    .replace(VIDEO_EXT_RE, "")
+    .replace(/[^a-zA-Z0-9._-]+/g, "-") // spasi, "·", "/", ":", dll -> "-"
+    .replace(/-{2,}/g, "-")
+    .replace(/^[._-]+|[._-]+$/g, "");
+  if (clean.length <= maxLen) return clean;
+  // Potong tapi tetap unik: tambah hash pendek dari teks aslinya.
+  let hash = 5381;
+  for (let i = 0; i < raw.length; i++) hash = ((hash << 5) + hash + raw.charCodeAt(i)) >>> 0;
+  const suffix = `-${hash.toString(36)}`;
+  return clean.slice(0, Math.max(1, maxLen - suffix.length)).replace(/[._-]+$/, "") + suffix;
+}
+
+/**
+ * Nama file unduhan dari label + id, selalu ".mp4" dan aman untuk filesystem
+ * (tanpa "/", ":", spasi, atau ".."). Id grup memuat URL di ekornya
+ * ("grup:pesan:https://…") — bagian URL dibuang agar nama tetap pendek.
+ */
+export function downloadFilename(video: Pick<GalleryVideo, "label" | "id">): string {
+  const labelPart = sanitizeFilenamePart(video.label ?? "", 48) || "video";
+  const idSource = (video.id ?? "").replace(/https?:\/\/\S+/g, "");
+  const idPart = sanitizeFilenamePart(idSource, 40);
+  return idPart ? `${labelPart}_${idPart}.mp4` : `${labelPart}.mp4`;
+}
