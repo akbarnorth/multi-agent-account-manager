@@ -15,8 +15,8 @@
     "10s",
     "no-voice"
    ],
-   "status": "queued",
-   "assignee": null,
+   "status": "claimed",
+   "assignee": "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4",
    "attempts": [
     "f57b7c2d-f74b-419d-ab05-f4b8fe8cf532",
     "16a9ba6b-5084-4ac5-a183-078ce7d925fe",
@@ -27,7 +27,7 @@
    "telegramMessageId": null,
    "createdAtMs": 1797590539301,
    "updatedAtMs": 1797645099809,
-   "dispatchedAtMs": null
+   "dispatchedAtMs": 1797645099809
   },
   {
    "v": 1,
@@ -43,19 +43,18 @@
     "10s",
     "no-voice"
    ],
-   "status": "claimed",
-   "assignee": "d5357ba3-556b-4348-b2f8-0d75dbae9f38",
+   "status": "queued",
+   "assignee": null,
    "attempts": [
     "16a9ba6b-5084-4ac5-a183-078ce7d925fe",
     "f57b7c2d-f74b-419d-ab05-f4b8fe8cf532",
-    "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4",
-    "d5357ba3-556b-4348-b2f8-0d75dbae9f38"
+    "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4"
    ],
    "resultFile": null,
    "telegramMessageId": null,
    "createdAtMs": 1797602787801,
-   "updatedAtMs": 1797645159790,
-   "dispatchedAtMs": 1797645159790
+   "updatedAtMs": 1797644479993,
+   "dispatchedAtMs": null
   },
   {
    "v": 1,
@@ -63,7 +62,7 @@
    "id": "20261218-gelang_rantai_silver",
    "niche": "gelang",
    "product": "gelang_rantai_silver",
-   "still": "",
+   "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-gelang_rantai_silver.jpg",
    "stillB64": "queue/stills/20261218-gelang_rantai_silver.b64.txt",
    "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: wanita terlihat aktif mendemonstrasikan gelang secara diam di toko perhiasan mewah, memutar pergelangan menangkap cahaya, satu tangan saja menyentuh gelang secara konsisten, tanpa suara/voice, tanpa teks overlay, desain gelang persis seperti foto. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
    "rules": [
@@ -71,8 +70,8 @@
     "10s",
     "no-voice"
    ],
-   "status": "queued",
-   "assignee": null,
+   "status": "claimed",
+   "assignee": "d5357ba3-556b-4348-b2f8-0d75dbae9f38",
    "attempts": [
     "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4",
     "16a9ba6b-5084-4ac5-a183-078ce7d925fe"
@@ -80,8 +79,8 @@
    "resultFile": null,
    "telegramMessageId": null,
    "createdAtMs": 1797602787924,
-   "updatedAtMs": 1797645157426,
-   "dispatchedAtMs": null
+   "updatedAtMs": 1797645222339,
+   "dispatchedAtMs": 1797645222339
   },
   {
    "v": 1,
@@ -474,7 +473,7 @@
    "telegramMessageId": null,
    "createdAtMs": 1797602789491,
    "updatedAtMs": 1797645046142,
-   "dispatchedAtMs": 1797645046142
+   "dispatchedAtMs": 1797644979957
   }
  ]
 }
