@@ -105,19 +105,48 @@ export function recordAssignment(
 }
 
 /**
+ * Batas job in-flight per worker. Generate satu video <10 menit dan
+ * worker mengerjakan berurutan, jadi 2 memberi ruang antre satu job
+ * tanpa menumpuk belasan job ke satu akun (terjadi 19 Des 2026:
+ * 10 dari 12 job claimed ke worker yang sama). Job yang tidak kebagian
+ * worker di bawah batas tetap queued dan didispatch tick berikutnya
+ * setelah ada yang done/timeout — bukan dipaksakan ke worker penuh.
+ */
+export const MAX_IN_FLIGHT_PER_WORKER = 2;
+
+function isInFlight(job: VideoJob): boolean {
+  return !!job.assignee
+    && (job.status === "claimed" || job.status === "generating"
+      || job.status === "queued");
+}
+
+/**
  * Hitung job in-flight per worker dari daftar job saat ini.
- * In-flight = claimed, atau queued yang sudah punya assignee (format lama).
- * Job duplikat (id sama dari queue + daftar lokal) dihitung sekali;
- * kemunculan terakhir dianggap paling segar.
+ * In-flight = claimed/generating, atau queued yang sudah punya assignee
+ * (format lama).
+ * Job duplikat (id sama dari queue + daftar lokal) dihitung sekali dari
+ * salinan PALING SEGAR (updatedAtMs terbesar) — bukan kemunculan
+ * terakhir: salinan lokal basi (queued/assignee kosong sisa reset lama)
+ * tidak boleh menimpa status claimed dari queue antar tick, karena itu
+ * membuat in-flight worker terlihat 0 dan job berikutnya numpuk lagi
+ * ke worker yang sama. Timestamp seri: salinan in-flight menang atas
+ * salinan bukan in-flight, supaya job claimed tidak hilang dari hitungan.
  */
 export function inFlightCounts(jobs: VideoJob[]): Map<string, number> {
   const byId = new Map<string, VideoJob>();
-  for (const job of jobs) byId.set(job.id, job);
+  for (const job of jobs) {
+    const prev = byId.get(job.id);
+    if (!prev
+      || job.updatedAtMs > prev.updatedAtMs
+      || (job.updatedAtMs === prev.updatedAtMs
+        && isInFlight(job) && !isInFlight(prev))) {
+      byId.set(job.id, job);
+    }
+  }
   const counts = new Map<string, number>();
   for (const job of byId.values()) {
-    if (!job.assignee) continue;
-    if (job.status !== "claimed" && job.status !== "queued") continue;
-    counts.set(job.assignee, (counts.get(job.assignee) ?? 0) + 1);
+    if (!isInFlight(job)) continue;
+    counts.set(job.assignee!, (counts.get(job.assignee!) ?? 0) + 1);
   }
   return counts;
 }
@@ -129,11 +158,18 @@ export interface PickWorkerOptions {
   rotation?: RotationState;
   /** Id worker tambahan yang dilarang ditugaskan (di luar default koordinator). */
   excludedUuids?: Iterable<string>;
+  /**
+   * Batas in-flight per worker (default MAX_IN_FLIGHT_PER_WORKER).
+   * Worker yang sudah mencapai batas dilewati; bila semua eligible
+   * penuh, kembalikan null supaya job tetap queued untuk tick berikut.
+   */
+  maxInFlightPerWorker?: number;
 }
 
 /**
  * Pilih worker berikutnya untuk job: akun Muse yang login, belum pernah
- * mencoba job ini, kuota terpakai < 100%, lalu diurutkan in-flight
+ * mencoba job ini, kuota terpakai < 100%, in-flight di bawah batas
+ * (default 2), lalu diurutkan in-flight
  * tersedikit -> kuota terkecil -> paling lama tidak ditugaskan ->
  * round-robin setelah index terakhir. Tanpa jobs/rotation (pemanggil
  * lama) perilakunya seperti dulu: kuota terkecil, kandidat pertama saat seri.
@@ -150,6 +186,7 @@ export function pickWorker(
     ...DEFAULT_EXCLUDED_WORKER_IDS,
     ...(options.excludedUuids ?? []),
   ]);
+  const maxInFlight = options.maxInFlightPerWorker ?? MAX_IN_FLIGHT_PER_WORKER;
   const eligible = candidates
     .map((candidate, index) => ({ candidate, index }))
     .filter(
@@ -158,6 +195,7 @@ export function pickWorker(
         !excluded.has(c.uuid) &&
         c.uuid !== excludeUuid &&
         !job.attempts.includes(c.uuid) &&
+        (inFlight.get(c.uuid) ?? 0) < maxInFlight &&
         (c.quotaUsedPercent === null || c.quotaUsedPercent < 100),
     );
   // Jarak round-robin dari index terakhir yang ditugaskan (wrap-around);

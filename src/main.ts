@@ -1184,7 +1184,7 @@ async function bridgeTick(): Promise<void> {
           });
         setBridgeStatus(`job ${job.id} terkirim ke ${res.workerAlias}, menunggu hasil…`);
       } else {
-        setBridgeStatus(`job ${job.id} belum ada worker eligible (semua limit/sudah coba)`);
+        setBridgeStatus(`job ${job.id} menunggu worker (semua limit/sudah coba/penuh 2 in-flight), dicoba tick berikutnya`);
       }
     }
     // 2) upload video hasil job done yang belum terupload

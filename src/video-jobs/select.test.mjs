@@ -5,6 +5,7 @@ import assert from "node:assert";
 import { makeJob } from "./protocol.ts";
 import {
   DEFAULT_EXCLUDED_WORKER_IDS,
+  MAX_IN_FLIGHT_PER_WORKER,
   emptyRotation,
   inFlightCounts,
   parseExcludedWorkerIds,
@@ -20,9 +21,11 @@ const job = (id) => makeJob({
   id, niche: "gelang", product: id, still: "s.jpg", prompt: "p", rules: ["9:16"],
 });
 
-// 1) Batch 18 job, 4 worker kuota tidak diketahui: harus menyebar rata.
+// 1) Batch 18 job, 9 worker kuota tidak diketahui: menyebar rata,
+//    maks 2 in-flight per worker (bukan 18 ke satu, bukan 10 ke satu).
 {
-  const candidates = [cand("w1"), cand("w2"), cand("w3"), cand("w4")];
+  assert.equal(MAX_IN_FLIGHT_PER_WORKER, 2);
+  const candidates = Array.from({ length: 9 }, (_, i) => cand(`w${i + 1}`));
   const rotation = emptyRotation();
   const jobs = [];
   const picked = [];
@@ -34,12 +37,20 @@ const job = (id) => makeJob({
     recordAssignment(rotation, worker.uuid, candidates.indexOf(worker));
     jobs.push({ ...j, status: "claimed", assignee: worker.uuid });
   }
-  assert.deepEqual(picked.slice(0, 4), ["w1", "w2", "w3", "w4"]); // giliran berpindah
+  assert.deepEqual(picked.slice(0, 9),
+    ["w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9"]); // giliran berpindah
   const counts = {};
   for (const uuid of picked) counts[uuid] = (counts[uuid] ?? 0) + 1;
-  assert.deepEqual(Object.values(counts).sort(), [4, 4, 5, 5]); // rata, bukan 18 ke satu
+  assert.deepEqual(Object.values(counts).sort(), [2, 2, 2, 2, 2, 2, 2, 2, 2]);
   assert.equal(rotation.lastAssignedUuid, picked[17]);
   assert.equal(rotation.seq, 18);
+  // Job ke-19 saat semua worker penuh (2 in-flight): null, tetap queued
+  // untuk tick berikutnya — tidak dipaksakan numpuk ke worker mana pun.
+  assert.equal(pickWorker(job("j18"), candidates, undefined, { jobs, rotation }), null);
+  // Satu job done membebaskan slot worker-nya untuk job berikutnya.
+  jobs[0] = { ...jobs[0], status: "done" };
+  assert.equal(
+    pickWorker(job("j18"), candidates, undefined, { jobs, rotation }).uuid, "w1");
 }
 
 // 2) In-flight tersedikit menang atas kuota terkecil.
@@ -130,6 +141,66 @@ const job = (id) => makeJob({
   assert.deepEqual(parseExcludedWorkerIds(undefined), [coordinator]);
   assert.deepEqual(parseExcludedWorkerIds([coordinator, " x ", "", "x"]), [coordinator, "x"]);
   assert.deepEqual(parseExcludedWorkerIds("a, b;c"), [coordinator, "a", "b", "c"]);
+}
+
+// 8) Regresi pileup antar tick (19 Des 2026: 10/12 claimed ke satu
+//    worker): salinan lokal BASI (queued, assignee kosong, updatedAtMs
+//    lama) yang datang SETELAH salinan queue claimed tidak boleh
+//    menghapus in-flight dari hitungan. Urutan gabungan pemanggil
+//    bridge adalah [...queue.jobs, ...videoJobs].
+{
+  const queueJobs = [
+    { ...job("a"), status: "claimed", assignee: "sibuk", updatedAtMs: 2000 },
+    { ...job("b"), status: "claimed", assignee: "sibuk", updatedAtMs: 2000 },
+  ];
+  const staleLocal = [
+    { ...job("a"), status: "queued", assignee: null, updatedAtMs: 1000 },
+    { ...job("b"), status: "queued", assignee: null, updatedAtMs: 1000 },
+  ];
+  const counts = inFlightCounts([...queueJobs, ...staleLocal]);
+  assert.equal(counts.get("sibuk"), 2);
+  // Worker penuh karena hitungan queue terbaca: job baru ke worker lain.
+  const candidates = [cand("sibuk", 0), cand("longgar", 90)];
+  assert.equal(
+    pickWorker(job("c"), candidates, undefined,
+      { jobs: [...queueJobs, ...staleLocal], rotation: emptyRotation() }).uuid,
+    "longgar",
+  );
+  // Kebalikannya: salinan lokal claimed lebih segar dari queue queued
+  // lama (writeback queue gagal) tetap terhitung in-flight.
+  const localClaimed = [
+    { ...job("a"), status: "claimed", assignee: "sibuk", updatedAtMs: 3000 },
+    { ...job("b"), status: "claimed", assignee: "sibuk", updatedAtMs: 3000 },
+  ];
+  assert.equal(inFlightCounts([...staleLocal, ...localClaimed]).get("sibuk"), 2);
+  // Timestamp seri: salinan in-flight menang atas bukan in-flight.
+  const tie = [
+    { ...job("a"), status: "claimed", assignee: "sibuk", updatedAtMs: 2000 },
+    { ...job("a"), status: "queued", assignee: null, updatedAtMs: 2000 },
+  ];
+  assert.equal(inFlightCounts(tie).get("sibuk"), 1);
+  // Status generating juga in-flight.
+  assert.equal(inFlightCounts([
+    { ...job("g"), status: "generating", assignee: "sibuk" },
+  ]).get("sibuk"), 1);
+}
+
+// 9) Batas in-flight: satu-satunya worker eligible yang sudah pegang 2
+//    job tidak ditambah lagi (null), walau attempts membuat worker lain
+//    tidak eligible — job menunggu, bukan numpuk jadi 3, 4, ... 10.
+{
+  const candidates = [cand("satu-satunya", 0), cand("sudah-coba", 0)];
+  const jobs = [
+    { ...job("a"), status: "claimed", assignee: "satu-satunya" },
+    { ...job("b"), status: "claimed", assignee: "satu-satunya" },
+  ];
+  const j = { ...job("c"), attempts: ["sudah-coba"] };
+  assert.equal(pickWorker(j, candidates, undefined, { jobs }), null);
+  // Batas bisa dinaikkan eksplisit pemanggil bila memang diinginkan.
+  assert.equal(
+    pickWorker(j, candidates, undefined, { jobs, maxInFlightPerWorker: 3 }).uuid,
+    "satu-satunya",
+  );
 }
 
 console.log("select.test: semua lolos");
