@@ -260,7 +260,7 @@
    "id": "20261218-snack_mie_walwel_wol_b",
    "niche": "snack",
    "product": "snack_mie_walwel_wol_b",
-   "still": "",
+   "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-snack_mie_walwel_wol_b.jpg",
    "stillB64": "queue/stills/20261218-snack_mie_walwel_wol_b.b64.txt",
    "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: TANPA model/wajah/orang, hanya satu tangan memegang kemasan dari kiri bawah, tangan memiringkan kemasan pelan, kemasan terlihat penuh, kemasan sama di background meja kayu terang, JANGAN tambahkan label/logo/teks baru, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
    "rules": [
@@ -268,16 +268,16 @@
     "10s",
     "no-voice"
    ],
-   "status": "queued",
-   "assignee": null,
+   "status": "claimed",
+   "assignee": "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4",
    "attempts": [
     "16a9ba6b-5084-4ac5-a183-078ce7d925fe"
    ],
    "resultFile": null,
    "telegramMessageId": null,
    "createdAtMs": 1797602788772,
-   "updatedAtMs": 1797644077679,
-   "dispatchedAtMs": null
+   "updatedAtMs": 1797644624018,
+   "dispatchedAtMs": 1797644624018
   },
   {
    "v": 1,
