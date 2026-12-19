@@ -133,7 +133,7 @@
    "id": "20261218-gelang_zodiak_sagittarius",
    "niche": "gelang",
    "product": "gelang_zodiak_sagittarius",
-   "still": "",
+   "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-gelang_zodiak_sagittarius.jpg",
    "stillB64": "queue/stills/20261218-gelang_zodiak_sagittarius.b64.txt",
    "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: wanita terlihat aktif mendemonstrasikan gelang secara diam di toko perhiasan mewah, memutar pergelangan menangkap cahaya, satu tangan saja menyentuh gelang secara konsisten, tanpa suara/voice, tanpa teks overlay, desain gelang persis seperti foto. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
    "rules": [
@@ -141,16 +141,16 @@
     "10s",
     "no-voice"
    ],
-   "status": "queued",
-   "assignee": null,
+   "status": "claimed",
+   "assignee": "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4",
    "attempts": [
     "6e22cb6f-2301-4cd2-a642-568446df02b6"
    ],
    "resultFile": null,
    "telegramMessageId": null,
    "createdAtMs": 1797602788261,
-   "updatedAtMs": 1797644077679,
-   "dispatchedAtMs": null
+   "updatedAtMs": 1797644320540,
+   "dispatchedAtMs": 1797644320540
   },
   {
    "v": 1,
