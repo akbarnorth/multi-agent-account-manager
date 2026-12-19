@@ -1,457 +1,457 @@
 {
- "v": 1,
- "jobs": [
-  {
-   "v": 1,
-   "kind": "video_job",
-   "id": "tes-001",
-   "niche": "gelang",
-   "product": "gelang_rantai_gold",
-   "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/tes-001.jpg",
-   "stillB64": "queue/stills/tes-001.b64.txt",
-   "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: wanita terlihat aktif mendemonstrasikan gelang secara diam di toko perhiasan mewah, memutar pergelangan menangkap cahaya, satu tangan saja menyentuh gelang secara konsisten, tanpa suara/voice, tanpa teks overlay, desain gelang persis seperti foto. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
-   "rules": [
-    "9:16",
-    "10s",
-    "no-voice"
-   ],
-   "status": "claimed",
-   "assignee": "bf2f6959-daa4-45fc-b457-fa29966957f3",
-   "attempts": [
-    "f57b7c2d-f74b-419d-ab05-f4b8fe8cf532",
-    "16a9ba6b-5084-4ac5-a183-078ce7d925fe"
-   ],
-   "resultFile": null,
-   "telegramMessageId": null,
-   "createdAtMs": 1797590539301,
-   "updatedAtMs": 1797644081371,
-   "dispatchedAtMs": 1797644081371
-  },
-  {
-   "v": 1,
-   "kind": "video_job",
-   "id": "20261218-gelang_rantai_rosegold",
-   "niche": "gelang",
-   "product": "gelang_rantai_rosegold",
-   "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-gelang_rantai_rosegold.jpg",
-   "stillB64": "queue/stills/20261218-gelang_rantai_rosegold.b64.txt",
-   "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: wanita terlihat aktif mendemonstrasikan gelang secara diam di toko perhiasan mewah, memutar pergelangan menangkap cahaya, satu tangan saja menyentuh gelang secara konsisten, tanpa suara/voice, tanpa teks overlay, desain gelang persis seperti foto. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
-   "rules": [
-    "9:16",
-    "10s",
-    "no-voice"
-   ],
-   "status": "claimed",
-   "assignee": "f57b7c2d-f74b-419d-ab05-f4b8fe8cf532",
-   "attempts": [
-    "16a9ba6b-5084-4ac5-a183-078ce7d925fe"
-   ],
-   "resultFile": null,
-   "telegramMessageId": null,
-   "createdAtMs": 1797602787801,
-   "updatedAtMs": 1797644140633,
-   "dispatchedAtMs": 1797644140633
-  },
-  {
-   "v": 1,
-   "kind": "video_job",
-   "id": "20261218-gelang_rantai_silver",
-   "niche": "gelang",
-   "product": "gelang_rantai_silver",
-   "still": "",
-   "stillB64": "queue/stills/20261218-gelang_rantai_silver.b64.txt",
-   "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: wanita terlihat aktif mendemonstrasikan gelang secara diam di toko perhiasan mewah, memutar pergelangan menangkap cahaya, satu tangan saja menyentuh gelang secara konsisten, tanpa suara/voice, tanpa teks overlay, desain gelang persis seperti foto. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
-   "rules": [
-    "9:16",
-    "10s",
-    "no-voice"
-   ],
-   "status": "queued",
-   "assignee": null,
-   "attempts": [
-    "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4"
-   ],
-   "resultFile": null,
-   "telegramMessageId": null,
-   "createdAtMs": 1797602787924,
-   "updatedAtMs": 1797644077679,
-   "dispatchedAtMs": null
-  },
-  {
-   "v": 1,
-   "kind": "video_job",
-   "id": "20261218-gelang_tenis_hitam",
-   "niche": "gelang",
-   "product": "gelang_tenis_hitam",
-   "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-gelang_tenis_hitam.jpg",
-   "stillB64": "queue/stills/20261218-gelang_tenis_hitam.b64.txt",
-   "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: wanita terlihat aktif mendemonstrasikan gelang secara diam di toko perhiasan mewah, memutar pergelangan menangkap cahaya, satu tangan saja menyentuh gelang secara konsisten, tanpa suara/voice, tanpa teks overlay, desain gelang persis seperti foto. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
-   "rules": [
-    "9:16",
-    "10s",
-    "no-voice"
-   ],
-   "status": "claimed",
-   "assignee": "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4",
-   "attempts": [
-    "30f4bf9e-37cc-45b7-ba3a-d536772ba6e4"
-   ],
-   "resultFile": null,
-   "telegramMessageId": null,
-   "createdAtMs": 1797602788048,
-   "updatedAtMs": 1797644200164,
-   "dispatchedAtMs": 1797644200164
-  },
-  {
-   "v": 1,
-   "kind": "video_job",
-   "id": "20261218-gelang_tenis_pink4097",
-   "niche": "gelang",
-   "product": "gelang_tenis_pink4097",
-   "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-gelang_tenis_pink4097.jpg",
-   "stillB64": "queue/stills/20261218-gelang_tenis_pink4097.b64.txt",
-   "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: wanita terlihat aktif mendemonstrasikan gelang secara diam di toko perhiasan mewah, memutar pergelangan menangkap cahaya, satu tangan saja menyentuh gelang secara konsisten, tanpa suara/voice, tanpa teks overlay, desain gelang persis seperti foto. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
-   "rules": [
-    "9:16",
-    "10s",
-    "no-voice"
-   ],
-   "status": "claimed",
-   "assignee": "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4",
-   "attempts": [
-    "bf2f6959-daa4-45fc-b457-fa29966957f3"
-   ],
-   "resultFile": null,
-   "telegramMessageId": null,
-   "createdAtMs": 1797602788155,
-   "updatedAtMs": 1797644260960,
-   "dispatchedAtMs": 1797644260960
-  },
-  {
-   "v": 1,
-   "kind": "video_job",
-   "id": "20261218-gelang_zodiak_sagittarius",
-   "niche": "gelang",
-   "product": "gelang_zodiak_sagittarius",
-   "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-gelang_zodiak_sagittarius.jpg",
-   "stillB64": "queue/stills/20261218-gelang_zodiak_sagittarius.b64.txt",
-   "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: wanita terlihat aktif mendemonstrasikan gelang secara diam di toko perhiasan mewah, memutar pergelangan menangkap cahaya, satu tangan saja menyentuh gelang secara konsisten, tanpa suara/voice, tanpa teks overlay, desain gelang persis seperti foto. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
-   "rules": [
-    "9:16",
-    "10s",
-    "no-voice"
-   ],
-   "status": "claimed",
-   "assignee": "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4",
-   "attempts": [
-    "6e22cb6f-2301-4cd2-a642-568446df02b6"
-   ],
-   "resultFile": null,
-   "telegramMessageId": null,
-   "createdAtMs": 1797602788261,
-   "updatedAtMs": 1797644320540,
-   "dispatchedAtMs": 1797644320540
-  },
-  {
-   "v": 1,
-   "kind": "video_job",
-   "id": "20261218-snack_kacang_pedas_manis",
-   "niche": "snack",
-   "product": "snack_kacang_pedas_manis",
-   "still": "",
-   "stillB64": "queue/stills/20261218-snack_kacang_pedas_manis.b64.txt",
-   "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: TANPA model/wajah/orang, hanya satu tangan memegang kemasan dari kiri bawah, tangan memiringkan kemasan pelan, kemasan terlihat penuh, kemasan sama di background meja kayu terang, JANGAN tambahkan label/logo/teks baru, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
-   "rules": [
-    "9:16",
-    "10s",
-    "no-voice"
-   ],
-   "status": "queued",
-   "assignee": null,
-   "attempts": [
-    "d5357ba3-556b-4348-b2f8-0d75dbae9f38"
-   ],
-   "resultFile": null,
-   "telegramMessageId": null,
-   "createdAtMs": 1797602788353,
-   "updatedAtMs": 1797644077679,
-   "dispatchedAtMs": null
-  },
-  {
-   "v": 1,
-   "kind": "video_job",
-   "id": "20261218-snack_keripik_pedas_merah_a",
-   "niche": "snack",
-   "product": "snack_keripik_pedas_merah_a",
-   "still": "",
-   "stillB64": "queue/stills/20261218-snack_keripik_pedas_merah_a.b64.txt",
-   "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: TANPA model/wajah/orang, hanya satu tangan memegang kemasan dari kiri bawah, tangan memiringkan kemasan pelan, kemasan terlihat penuh, kemasan sama di background meja kayu terang, JANGAN tambahkan label/logo/teks baru, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
-   "rules": [
-    "9:16",
-    "10s",
-    "no-voice"
-   ],
-   "status": "queued",
-   "assignee": null,
-   "attempts": [
-    "a4dd61b9-c181-4c71-b85b-aebbc43ed321"
-   ],
-   "resultFile": null,
-   "telegramMessageId": null,
-   "createdAtMs": 1797602788444,
-   "updatedAtMs": 1797644077679,
-   "dispatchedAtMs": null
-  },
-  {
-   "v": 1,
-   "kind": "video_job",
-   "id": "20261218-snack_keripik_pedas_merah_b",
-   "niche": "snack",
-   "product": "snack_keripik_pedas_merah_b",
-   "still": "",
-   "stillB64": "queue/stills/20261218-snack_keripik_pedas_merah_b.b64.txt",
-   "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: TANPA model/wajah/orang, hanya satu tangan memegang kemasan dari kiri bawah, tangan memiringkan kemasan pelan, kemasan terlihat penuh, kemasan sama di background meja kayu terang, JANGAN tambahkan label/logo/teks baru, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
-   "rules": [
-    "9:16",
-    "10s",
-    "no-voice"
-   ],
-   "status": "queued",
-   "assignee": null,
-   "attempts": [
-    "4d567873-18ba-4c15-9963-80a4bf63310c"
-   ],
-   "resultFile": null,
-   "telegramMessageId": null,
-   "createdAtMs": 1797602788575,
-   "updatedAtMs": 1797644077679,
-   "dispatchedAtMs": null
-  },
-  {
-   "v": 1,
-   "kind": "video_job",
-   "id": "20261218-snack_mie_walwel_wol_a",
-   "niche": "snack",
-   "product": "snack_mie_walwel_wol_a",
-   "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-snack_mie_walwel_wol_a.jpg",
-   "stillB64": "queue/stills/20261218-snack_mie_walwel_wol_a.b64.txt",
-   "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: TANPA model/wajah/orang, hanya satu tangan memegang kemasan dari kiri bawah, tangan memiringkan kemasan pelan, kemasan terlihat penuh, kemasan sama di background meja kayu terang, JANGAN tambahkan label/logo/teks baru, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
-   "rules": [
-    "9:16",
-    "10s",
-    "no-voice"
-   ],
-   "status": "queued",
-   "assignee": null,
-   "attempts": [
-    "f57b7c2d-f74b-419d-ab05-f4b8fe8cf532",
-    "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4"
-   ],
-   "resultFile": null,
-   "telegramMessageId": null,
-   "createdAtMs": 1797602788672,
-   "updatedAtMs": 1797644077679,
-   "dispatchedAtMs": null
-  },
-  {
-   "v": 1,
-   "kind": "video_job",
-   "id": "20261218-snack_mie_walwel_wol_b",
-   "niche": "snack",
-   "product": "snack_mie_walwel_wol_b",
-   "still": "",
-   "stillB64": "queue/stills/20261218-snack_mie_walwel_wol_b.b64.txt",
-   "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: TANPA model/wajah/orang, hanya satu tangan memegang kemasan dari kiri bawah, tangan memiringkan kemasan pelan, kemasan terlihat penuh, kemasan sama di background meja kayu terang, JANGAN tambahkan label/logo/teks baru, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
-   "rules": [
-    "9:16",
-    "10s",
-    "no-voice"
-   ],
-   "status": "queued",
-   "assignee": null,
-   "attempts": [
-    "16a9ba6b-5084-4ac5-a183-078ce7d925fe"
-   ],
-   "resultFile": null,
-   "telegramMessageId": null,
-   "createdAtMs": 1797602788772,
-   "updatedAtMs": 1797644077679,
-   "dispatchedAtMs": null
-  },
-  {
-   "v": 1,
-   "kind": "video_job",
-   "id": "20261218-snack_vika_kacang_campur",
-   "niche": "snack",
-   "product": "snack_vika_kacang_campur",
-   "still": "",
-   "stillB64": "queue/stills/20261218-snack_vika_kacang_campur.b64.txt",
-   "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: TANPA model/wajah/orang, hanya satu tangan memegang kemasan dari kiri bawah, tangan memiringkan kemasan pelan, kemasan terlihat penuh, kemasan sama di background meja kayu terang, JANGAN tambahkan label/logo/teks baru, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
-   "rules": [
-    "9:16",
-    "10s",
-    "no-voice"
-   ],
-   "status": "queued",
-   "assignee": null,
-   "attempts": [
-    "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4"
-   ],
-   "resultFile": null,
-   "telegramMessageId": null,
-   "createdAtMs": 1797602788869,
-   "updatedAtMs": 1797644077679,
-   "dispatchedAtMs": null
-  },
-  {
-   "v": 1,
-   "kind": "video_job",
-   "id": "20261218-fishing_set_gs14",
-   "niche": "fishing",
-   "product": "fishing_set_gs14",
-   "still": "",
-   "stillB64": "queue/stills/20261218-fishing_set_gs14.b64.txt",
-   "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: dua tangan pegang hardcase terbuka berisi set joran, putar/miringkan halus handheld 15-25 derajat, TANPA ZOOM sama sekali jarak kamera tetap, produk persis seperti foto tanpa logo/teks karangan, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
-   "rules": [
-    "9:16",
-    "10s",
-    "no-voice"
-   ],
-   "status": "queued",
-   "assignee": null,
-   "attempts": [
-    "30f4bf9e-37cc-45b7-ba3a-d536772ba6e4"
-   ],
-   "resultFile": null,
-   "telegramMessageId": null,
-   "createdAtMs": 1797602788968,
-   "updatedAtMs": 1797644077679,
-   "dispatchedAtMs": null
-  },
-  {
-   "v": 1,
-   "kind": "video_job",
-   "id": "20261218-fishing_set_joran_fismo",
-   "niche": "fishing",
-   "product": "fishing_set_joran_fismo",
-   "still": "",
-   "stillB64": "queue/stills/20261218-fishing_set_joran_fismo.b64.txt",
-   "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: dua tangan pegang hardcase terbuka berisi set joran, putar/miringkan halus handheld 15-25 derajat, TANPA ZOOM sama sekali jarak kamera tetap, produk persis seperti foto tanpa logo/teks karangan, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
-   "rules": [
-    "9:16",
-    "10s",
-    "no-voice"
-   ],
-   "status": "queued",
-   "assignee": null,
-   "attempts": [
-    "bf2f6959-daa4-45fc-b457-fa29966957f3"
-   ],
-   "resultFile": null,
-   "telegramMessageId": null,
-   "createdAtMs": 1797602789069,
-   "updatedAtMs": 1797644077679,
-   "dispatchedAtMs": null
-  },
-  {
-   "v": 1,
-   "kind": "video_job",
-   "id": "20261218-fishing_teleskopik_biru",
-   "niche": "fishing",
-   "product": "fishing_teleskopik_biru",
-   "still": "",
-   "stillB64": "queue/stills/20261218-fishing_teleskopik_biru.b64.txt",
-   "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: dua tangan pegang hardcase terbuka berisi set joran, putar/miringkan halus handheld 15-25 derajat, TANPA ZOOM sama sekali jarak kamera tetap, produk persis seperti foto tanpa logo/teks karangan, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
-   "rules": [
-    "9:16",
-    "10s",
-    "no-voice"
-   ],
-   "status": "queued",
-   "assignee": null,
-   "attempts": [
-    "6e22cb6f-2301-4cd2-a642-568446df02b6"
-   ],
-   "resultFile": null,
-   "telegramMessageId": null,
-   "createdAtMs": 1797602789176,
-   "updatedAtMs": 1797644077679,
-   "dispatchedAtMs": null
-  },
-  {
-   "v": 1,
-   "kind": "video_job",
-   "id": "20261218-fishing_teleskopik_gold",
-   "niche": "fishing",
-   "product": "fishing_teleskopik_gold",
-   "still": "",
-   "stillB64": "queue/stills/20261218-fishing_teleskopik_gold.b64.txt",
-   "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: dua tangan pegang hardcase terbuka berisi set joran, putar/miringkan halus handheld 15-25 derajat, TANPA ZOOM sama sekali jarak kamera tetap, produk persis seperti foto tanpa logo/teks karangan, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
-   "rules": [
-    "9:16",
-    "10s",
-    "no-voice"
-   ],
-   "status": "queued",
-   "assignee": null,
-   "attempts": [
-    "d5357ba3-556b-4348-b2f8-0d75dbae9f38"
-   ],
-   "resultFile": null,
-   "telegramMessageId": null,
-   "createdAtMs": 1797602789287,
-   "updatedAtMs": 1797644077679,
-   "dispatchedAtMs": null
-  },
-  {
-   "v": 1,
-   "kind": "video_job",
-   "id": "20261218-fishing_teleskopik_hijau",
-   "niche": "fishing",
-   "product": "fishing_teleskopik_hijau",
-   "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-fishing_teleskopik_hijau.jpg",
-   "stillB64": "queue/stills/20261218-fishing_teleskopik_hijau.b64.txt",
-   "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: dua tangan pegang hardcase terbuka berisi set joran, putar/miringkan halus handheld 15-25 derajat, TANPA ZOOM sama sekali jarak kamera tetap, produk persis seperti foto tanpa logo/teks karangan, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
-   "rules": [
-    "9:16",
-    "10s",
-    "no-voice"
-   ],
-   "status": "queued",
-   "assignee": null,
-   "attempts": [
-    "a4dd61b9-c181-4c71-b85b-aebbc43ed321"
-   ],
-   "resultFile": null,
-   "telegramMessageId": null,
-   "createdAtMs": 1797602789392,
-   "updatedAtMs": 1797644077679,
-   "dispatchedAtMs": null
-  },
-  {
-   "v": 1,
-   "kind": "video_job",
-   "id": "20261218-fishing_teleskopik_merah",
-   "niche": "fishing",
-   "product": "fishing_teleskopik_merah",
-   "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-fishing_teleskopik_merah.jpg",
-   "stillB64": "queue/stills/20261218-fishing_teleskopik_merah.b64.txt",
-   "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: dua tangan pegang hardcase terbuka berisi set joran, putar/miringkan halus handheld 15-25 derajat, TANPA ZOOM sama sekali jarak kamera tetap, produk persis seperti foto tanpa logo/teks karangan, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
-   "rules": [
-    "9:16",
-    "10s",
-    "no-voice"
-   ],
-   "status": "queued",
-   "assignee": null,
-   "attempts": [
-    "4d567873-18ba-4c15-9963-80a4bf63310c"
-   ],
-   "resultFile": null,
-   "telegramMessageId": null,
-   "createdAtMs": 1797602789491,
-   "updatedAtMs": 1797644077679,
-   "dispatchedAtMs": null
-  }
- ]
+  "v": 1,
+  "jobs": [
+    {
+      "v": 1,
+      "kind": "video_job",
+      "id": "tes-001",
+      "niche": "gelang",
+      "product": "gelang_rantai_gold",
+      "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/tes-001.jpg",
+      "stillB64": "queue/stills/tes-001.b64.txt",
+      "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: wanita terlihat aktif mendemonstrasikan gelang secara diam di toko perhiasan mewah, memutar pergelangan menangkap cahaya, satu tangan saja menyentuh gelang secara konsisten, tanpa suara/voice, tanpa teks overlay, desain gelang persis seperti foto. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
+      "rules": [
+        "9:16",
+        "10s",
+        "no-voice"
+      ],
+      "status": "claimed",
+      "assignee": "bf2f6959-daa4-45fc-b457-fa29966957f3",
+      "attempts": [
+        "f57b7c2d-f74b-419d-ab05-f4b8fe8cf532",
+        "16a9ba6b-5084-4ac5-a183-078ce7d925fe"
+      ],
+      "resultFile": null,
+      "telegramMessageId": null,
+      "createdAtMs": 1797590539301,
+      "updatedAtMs": 1797644081371,
+      "dispatchedAtMs": 1797644081371
+    },
+    {
+      "v": 1,
+      "kind": "video_job",
+      "id": "20261218-gelang_rantai_rosegold",
+      "niche": "gelang",
+      "product": "gelang_rantai_rosegold",
+      "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-gelang_rantai_rosegold.jpg",
+      "stillB64": "queue/stills/20261218-gelang_rantai_rosegold.b64.txt",
+      "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: wanita terlihat aktif mendemonstrasikan gelang secara diam di toko perhiasan mewah, memutar pergelangan menangkap cahaya, satu tangan saja menyentuh gelang secara konsisten, tanpa suara/voice, tanpa teks overlay, desain gelang persis seperti foto. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
+      "rules": [
+        "9:16",
+        "10s",
+        "no-voice"
+      ],
+      "status": "queued",
+      "assignee": null,
+      "attempts": [
+        "16a9ba6b-5084-4ac5-a183-078ce7d925fe"
+      ],
+      "resultFile": null,
+      "telegramMessageId": null,
+      "createdAtMs": 1797602787801,
+      "updatedAtMs": 1797644338288,
+      "dispatchedAtMs": null
+    },
+    {
+      "v": 1,
+      "kind": "video_job",
+      "id": "20261218-gelang_rantai_silver",
+      "niche": "gelang",
+      "product": "gelang_rantai_silver",
+      "still": "",
+      "stillB64": "queue/stills/20261218-gelang_rantai_silver.b64.txt",
+      "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: wanita terlihat aktif mendemonstrasikan gelang secara diam di toko perhiasan mewah, memutar pergelangan menangkap cahaya, satu tangan saja menyentuh gelang secara konsisten, tanpa suara/voice, tanpa teks overlay, desain gelang persis seperti foto. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
+      "rules": [
+        "9:16",
+        "10s",
+        "no-voice"
+      ],
+      "status": "queued",
+      "assignee": null,
+      "attempts": [
+        "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4"
+      ],
+      "resultFile": null,
+      "telegramMessageId": null,
+      "createdAtMs": 1797602787924,
+      "updatedAtMs": 1797644077679,
+      "dispatchedAtMs": null
+    },
+    {
+      "v": 1,
+      "kind": "video_job",
+      "id": "20261218-gelang_tenis_hitam",
+      "niche": "gelang",
+      "product": "gelang_tenis_hitam",
+      "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-gelang_tenis_hitam.jpg",
+      "stillB64": "queue/stills/20261218-gelang_tenis_hitam.b64.txt",
+      "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: wanita terlihat aktif mendemonstrasikan gelang secara diam di toko perhiasan mewah, memutar pergelangan menangkap cahaya, satu tangan saja menyentuh gelang secara konsisten, tanpa suara/voice, tanpa teks overlay, desain gelang persis seperti foto. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
+      "rules": [
+        "9:16",
+        "10s",
+        "no-voice"
+      ],
+      "status": "claimed",
+      "assignee": "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4",
+      "attempts": [
+        "30f4bf9e-37cc-45b7-ba3a-d536772ba6e4"
+      ],
+      "resultFile": null,
+      "telegramMessageId": null,
+      "createdAtMs": 1797602788048,
+      "updatedAtMs": 1797644200164,
+      "dispatchedAtMs": 1797644200164
+    },
+    {
+      "v": 1,
+      "kind": "video_job",
+      "id": "20261218-gelang_tenis_pink4097",
+      "niche": "gelang",
+      "product": "gelang_tenis_pink4097",
+      "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-gelang_tenis_pink4097.jpg",
+      "stillB64": "queue/stills/20261218-gelang_tenis_pink4097.b64.txt",
+      "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: wanita terlihat aktif mendemonstrasikan gelang secara diam di toko perhiasan mewah, memutar pergelangan menangkap cahaya, satu tangan saja menyentuh gelang secara konsisten, tanpa suara/voice, tanpa teks overlay, desain gelang persis seperti foto. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
+      "rules": [
+        "9:16",
+        "10s",
+        "no-voice"
+      ],
+      "status": "claimed",
+      "assignee": "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4",
+      "attempts": [
+        "bf2f6959-daa4-45fc-b457-fa29966957f3"
+      ],
+      "resultFile": null,
+      "telegramMessageId": null,
+      "createdAtMs": 1797602788155,
+      "updatedAtMs": 1797644260960,
+      "dispatchedAtMs": 1797644260960
+    },
+    {
+      "v": 1,
+      "kind": "video_job",
+      "id": "20261218-gelang_zodiak_sagittarius",
+      "niche": "gelang",
+      "product": "gelang_zodiak_sagittarius",
+      "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-gelang_zodiak_sagittarius.jpg",
+      "stillB64": "queue/stills/20261218-gelang_zodiak_sagittarius.b64.txt",
+      "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: wanita terlihat aktif mendemonstrasikan gelang secara diam di toko perhiasan mewah, memutar pergelangan menangkap cahaya, satu tangan saja menyentuh gelang secara konsisten, tanpa suara/voice, tanpa teks overlay, desain gelang persis seperti foto. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
+      "rules": [
+        "9:16",
+        "10s",
+        "no-voice"
+      ],
+      "status": "claimed",
+      "assignee": "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4",
+      "attempts": [
+        "6e22cb6f-2301-4cd2-a642-568446df02b6"
+      ],
+      "resultFile": null,
+      "telegramMessageId": null,
+      "createdAtMs": 1797602788261,
+      "updatedAtMs": 1797644320540,
+      "dispatchedAtMs": 1797644320540
+    },
+    {
+      "v": 1,
+      "kind": "video_job",
+      "id": "20261218-snack_kacang_pedas_manis",
+      "niche": "snack",
+      "product": "snack_kacang_pedas_manis",
+      "still": "",
+      "stillB64": "queue/stills/20261218-snack_kacang_pedas_manis.b64.txt",
+      "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: TANPA model/wajah/orang, hanya satu tangan memegang kemasan dari kiri bawah, tangan memiringkan kemasan pelan, kemasan terlihat penuh, kemasan sama di background meja kayu terang, JANGAN tambahkan label/logo/teks baru, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
+      "rules": [
+        "9:16",
+        "10s",
+        "no-voice"
+      ],
+      "status": "queued",
+      "assignee": null,
+      "attempts": [
+        "d5357ba3-556b-4348-b2f8-0d75dbae9f38"
+      ],
+      "resultFile": null,
+      "telegramMessageId": null,
+      "createdAtMs": 1797602788353,
+      "updatedAtMs": 1797644077679,
+      "dispatchedAtMs": null
+    },
+    {
+      "v": 1,
+      "kind": "video_job",
+      "id": "20261218-snack_keripik_pedas_merah_a",
+      "niche": "snack",
+      "product": "snack_keripik_pedas_merah_a",
+      "still": "",
+      "stillB64": "queue/stills/20261218-snack_keripik_pedas_merah_a.b64.txt",
+      "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: TANPA model/wajah/orang, hanya satu tangan memegang kemasan dari kiri bawah, tangan memiringkan kemasan pelan, kemasan terlihat penuh, kemasan sama di background meja kayu terang, JANGAN tambahkan label/logo/teks baru, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
+      "rules": [
+        "9:16",
+        "10s",
+        "no-voice"
+      ],
+      "status": "queued",
+      "assignee": null,
+      "attempts": [
+        "a4dd61b9-c181-4c71-b85b-aebbc43ed321"
+      ],
+      "resultFile": null,
+      "telegramMessageId": null,
+      "createdAtMs": 1797602788444,
+      "updatedAtMs": 1797644077679,
+      "dispatchedAtMs": null
+    },
+    {
+      "v": 1,
+      "kind": "video_job",
+      "id": "20261218-snack_keripik_pedas_merah_b",
+      "niche": "snack",
+      "product": "snack_keripik_pedas_merah_b",
+      "still": "",
+      "stillB64": "queue/stills/20261218-snack_keripik_pedas_merah_b.b64.txt",
+      "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: TANPA model/wajah/orang, hanya satu tangan memegang kemasan dari kiri bawah, tangan memiringkan kemasan pelan, kemasan terlihat penuh, kemasan sama di background meja kayu terang, JANGAN tambahkan label/logo/teks baru, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
+      "rules": [
+        "9:16",
+        "10s",
+        "no-voice"
+      ],
+      "status": "queued",
+      "assignee": null,
+      "attempts": [
+        "4d567873-18ba-4c15-9963-80a4bf63310c"
+      ],
+      "resultFile": null,
+      "telegramMessageId": null,
+      "createdAtMs": 1797602788575,
+      "updatedAtMs": 1797644077679,
+      "dispatchedAtMs": null
+    },
+    {
+      "v": 1,
+      "kind": "video_job",
+      "id": "20261218-snack_mie_walwel_wol_a",
+      "niche": "snack",
+      "product": "snack_mie_walwel_wol_a",
+      "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-snack_mie_walwel_wol_a.jpg",
+      "stillB64": "queue/stills/20261218-snack_mie_walwel_wol_a.b64.txt",
+      "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: TANPA model/wajah/orang, hanya satu tangan memegang kemasan dari kiri bawah, tangan memiringkan kemasan pelan, kemasan terlihat penuh, kemasan sama di background meja kayu terang, JANGAN tambahkan label/logo/teks baru, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
+      "rules": [
+        "9:16",
+        "10s",
+        "no-voice"
+      ],
+      "status": "queued",
+      "assignee": null,
+      "attempts": [
+        "f57b7c2d-f74b-419d-ab05-f4b8fe8cf532",
+        "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4"
+      ],
+      "resultFile": null,
+      "telegramMessageId": null,
+      "createdAtMs": 1797602788672,
+      "updatedAtMs": 1797644077679,
+      "dispatchedAtMs": null
+    },
+    {
+      "v": 1,
+      "kind": "video_job",
+      "id": "20261218-snack_mie_walwel_wol_b",
+      "niche": "snack",
+      "product": "snack_mie_walwel_wol_b",
+      "still": "",
+      "stillB64": "queue/stills/20261218-snack_mie_walwel_wol_b.b64.txt",
+      "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: TANPA model/wajah/orang, hanya satu tangan memegang kemasan dari kiri bawah, tangan memiringkan kemasan pelan, kemasan terlihat penuh, kemasan sama di background meja kayu terang, JANGAN tambahkan label/logo/teks baru, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
+      "rules": [
+        "9:16",
+        "10s",
+        "no-voice"
+      ],
+      "status": "queued",
+      "assignee": null,
+      "attempts": [
+        "16a9ba6b-5084-4ac5-a183-078ce7d925fe"
+      ],
+      "resultFile": null,
+      "telegramMessageId": null,
+      "createdAtMs": 1797602788772,
+      "updatedAtMs": 1797644077679,
+      "dispatchedAtMs": null
+    },
+    {
+      "v": 1,
+      "kind": "video_job",
+      "id": "20261218-snack_vika_kacang_campur",
+      "niche": "snack",
+      "product": "snack_vika_kacang_campur",
+      "still": "",
+      "stillB64": "queue/stills/20261218-snack_vika_kacang_campur.b64.txt",
+      "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: TANPA model/wajah/orang, hanya satu tangan memegang kemasan dari kiri bawah, tangan memiringkan kemasan pelan, kemasan terlihat penuh, kemasan sama di background meja kayu terang, JANGAN tambahkan label/logo/teks baru, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
+      "rules": [
+        "9:16",
+        "10s",
+        "no-voice"
+      ],
+      "status": "queued",
+      "assignee": null,
+      "attempts": [
+        "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4"
+      ],
+      "resultFile": null,
+      "telegramMessageId": null,
+      "createdAtMs": 1797602788869,
+      "updatedAtMs": 1797644077679,
+      "dispatchedAtMs": null
+    },
+    {
+      "v": 1,
+      "kind": "video_job",
+      "id": "20261218-fishing_set_gs14",
+      "niche": "fishing",
+      "product": "fishing_set_gs14",
+      "still": "",
+      "stillB64": "queue/stills/20261218-fishing_set_gs14.b64.txt",
+      "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: dua tangan pegang hardcase terbuka berisi set joran, putar/miringkan halus handheld 15-25 derajat, TANPA ZOOM sama sekali jarak kamera tetap, produk persis seperti foto tanpa logo/teks karangan, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
+      "rules": [
+        "9:16",
+        "10s",
+        "no-voice"
+      ],
+      "status": "queued",
+      "assignee": null,
+      "attempts": [
+        "30f4bf9e-37cc-45b7-ba3a-d536772ba6e4"
+      ],
+      "resultFile": null,
+      "telegramMessageId": null,
+      "createdAtMs": 1797602788968,
+      "updatedAtMs": 1797644077679,
+      "dispatchedAtMs": null
+    },
+    {
+      "v": 1,
+      "kind": "video_job",
+      "id": "20261218-fishing_set_joran_fismo",
+      "niche": "fishing",
+      "product": "fishing_set_joran_fismo",
+      "still": "",
+      "stillB64": "queue/stills/20261218-fishing_set_joran_fismo.b64.txt",
+      "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: dua tangan pegang hardcase terbuka berisi set joran, putar/miringkan halus handheld 15-25 derajat, TANPA ZOOM sama sekali jarak kamera tetap, produk persis seperti foto tanpa logo/teks karangan, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
+      "rules": [
+        "9:16",
+        "10s",
+        "no-voice"
+      ],
+      "status": "queued",
+      "assignee": null,
+      "attempts": [
+        "bf2f6959-daa4-45fc-b457-fa29966957f3"
+      ],
+      "resultFile": null,
+      "telegramMessageId": null,
+      "createdAtMs": 1797602789069,
+      "updatedAtMs": 1797644077679,
+      "dispatchedAtMs": null
+    },
+    {
+      "v": 1,
+      "kind": "video_job",
+      "id": "20261218-fishing_teleskopik_biru",
+      "niche": "fishing",
+      "product": "fishing_teleskopik_biru",
+      "still": "",
+      "stillB64": "queue/stills/20261218-fishing_teleskopik_biru.b64.txt",
+      "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: dua tangan pegang hardcase terbuka berisi set joran, putar/miringkan halus handheld 15-25 derajat, TANPA ZOOM sama sekali jarak kamera tetap, produk persis seperti foto tanpa logo/teks karangan, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
+      "rules": [
+        "9:16",
+        "10s",
+        "no-voice"
+      ],
+      "status": "queued",
+      "assignee": null,
+      "attempts": [
+        "6e22cb6f-2301-4cd2-a642-568446df02b6"
+      ],
+      "resultFile": null,
+      "telegramMessageId": null,
+      "createdAtMs": 1797602789176,
+      "updatedAtMs": 1797644077679,
+      "dispatchedAtMs": null
+    },
+    {
+      "v": 1,
+      "kind": "video_job",
+      "id": "20261218-fishing_teleskopik_gold",
+      "niche": "fishing",
+      "product": "fishing_teleskopik_gold",
+      "still": "",
+      "stillB64": "queue/stills/20261218-fishing_teleskopik_gold.b64.txt",
+      "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: dua tangan pegang hardcase terbuka berisi set joran, putar/miringkan halus handheld 15-25 derajat, TANPA ZOOM sama sekali jarak kamera tetap, produk persis seperti foto tanpa logo/teks karangan, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
+      "rules": [
+        "9:16",
+        "10s",
+        "no-voice"
+      ],
+      "status": "queued",
+      "assignee": null,
+      "attempts": [
+        "d5357ba3-556b-4348-b2f8-0d75dbae9f38"
+      ],
+      "resultFile": null,
+      "telegramMessageId": null,
+      "createdAtMs": 1797602789287,
+      "updatedAtMs": 1797644077679,
+      "dispatchedAtMs": null
+    },
+    {
+      "v": 1,
+      "kind": "video_job",
+      "id": "20261218-fishing_teleskopik_hijau",
+      "niche": "fishing",
+      "product": "fishing_teleskopik_hijau",
+      "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-fishing_teleskopik_hijau.jpg",
+      "stillB64": "queue/stills/20261218-fishing_teleskopik_hijau.b64.txt",
+      "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: dua tangan pegang hardcase terbuka berisi set joran, putar/miringkan halus handheld 15-25 derajat, TANPA ZOOM sama sekali jarak kamera tetap, produk persis seperti foto tanpa logo/teks karangan, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
+      "rules": [
+        "9:16",
+        "10s",
+        "no-voice"
+      ],
+      "status": "queued",
+      "assignee": null,
+      "attempts": [
+        "a4dd61b9-c181-4c71-b85b-aebbc43ed321"
+      ],
+      "resultFile": null,
+      "telegramMessageId": null,
+      "createdAtMs": 1797602789392,
+      "updatedAtMs": 1797644077679,
+      "dispatchedAtMs": null
+    },
+    {
+      "v": 1,
+      "kind": "video_job",
+      "id": "20261218-fishing_teleskopik_merah",
+      "niche": "fishing",
+      "product": "fishing_teleskopik_merah",
+      "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-fishing_teleskopik_merah.jpg",
+      "stillB64": "queue/stills/20261218-fishing_teleskopik_merah.b64.txt",
+      "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: dua tangan pegang hardcase terbuka berisi set joran, putar/miringkan halus handheld 15-25 derajat, TANPA ZOOM sama sekali jarak kamera tetap, produk persis seperti foto tanpa logo/teks karangan, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
+      "rules": [
+        "9:16",
+        "10s",
+        "no-voice"
+      ],
+      "status": "queued",
+      "assignee": null,
+      "attempts": [
+        "4d567873-18ba-4c15-9963-80a4bf63310c"
+      ],
+      "resultFile": null,
+      "telegramMessageId": null,
+      "createdAtMs": 1797602789491,
+      "updatedAtMs": 1797644077679,
+      "dispatchedAtMs": null
+    }
+  ]
 }
