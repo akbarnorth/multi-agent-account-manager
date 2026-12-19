@@ -128,8 +128,8 @@
     "10s",
     "no-voice"
    ],
-   "status": "queued",
-   "assignee": null,
+   "status": "claimed",
+   "assignee": "16a9ba6b-5084-4ac5-a183-078ce7d925fe",
    "attempts": [
     "bf2f6959-daa4-45fc-b457-fa29966957f3",
     "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4",
@@ -138,8 +138,8 @@
    "resultFile": null,
    "telegramMessageId": null,
    "createdAtMs": 1797602788155,
-   "updatedAtMs": 1797647535115,
-   "dispatchedAtMs": null
+   "updatedAtMs": 1797647737137,
+   "dispatchedAtMs": 1797647737137
   },
   {
    "v": 1,
