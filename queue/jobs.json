@@ -385,7 +385,7 @@
    "id": "20261218-fishing_teleskopik_gold",
    "niche": "fishing",
    "product": "fishing_teleskopik_gold",
-   "still": "",
+   "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-fishing_teleskopik_gold.jpg",
    "stillB64": "queue/stills/20261218-fishing_teleskopik_gold.b64.txt",
    "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: dua tangan pegang hardcase terbuka berisi set joran, putar/miringkan halus handheld 15-25 derajat, TANPA ZOOM sama sekali jarak kamera tetap, produk persis seperti foto tanpa logo/teks karangan, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
    "rules": [
@@ -393,16 +393,16 @@
     "10s",
     "no-voice"
    ],
-   "status": "queued",
-   "assignee": null,
+   "status": "claimed",
+   "assignee": "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4",
    "attempts": [
     "d5357ba3-556b-4348-b2f8-0d75dbae9f38"
    ],
    "resultFile": null,
    "telegramMessageId": null,
    "createdAtMs": 1797602789287,
-   "updatedAtMs": 1797644077679,
-   "dispatchedAtMs": null
+   "updatedAtMs": 1797644800976,
+   "dispatchedAtMs": 1797644800976
   },
   {
    "v": 1,
