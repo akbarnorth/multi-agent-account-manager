@@ -10,7 +10,7 @@ import {
   scanGroupReplies,
 } from "./video-jobs/relay";
 import type { VideoJob } from "./video-jobs/protocol";
-import { applyQueueResets, GitHubQueueClient, loadBridgeConfig, loadDispatchedIds, markDispatched, markQueueDispatched, mergeLocalIntoQueue, parseQueue, pendingDispatch, saveBridgeConfig, unmarkDispatched } from "./video-jobs/bridge";
+import { applyQueueResets, GitHubQueueClient, loadBridgeConfig, loadDispatchedIds, markDispatched, markQueueDispatched, mergeLocalIntoQueue, parseQueue, pendingDispatch, requeueTimedOutJobs, saveBridgeConfig, unmarkDispatched } from "./video-jobs/bridge";
 import { collectGalleryVideos } from "./video-jobs/gallery";
 import "./styles.css";
 import type {
@@ -1082,6 +1082,18 @@ async function bridgeTick(): Promise<void> {
       saveJobs(videoJobs);
       for (const id of resets.resetIds) unmarkDispatched(id);
       setBridgeStatus(`antrean direset koordinator: ${resets.resetIds.join(", ")}, dispatch ulang…`);
+    }
+    // 0b) batas waktu claimed: worker diam >15 menit tanpa done/limit/fail
+    // -> job antre lagi dan dilempar ke worker lain di tick yang sama
+    // (attempts mencatat worker lama, rotasi melewatinya). Job yang sudah
+    // done lokal tidak disentuh, hasil jadinya tetap diintake.
+    const timedOut = requeueTimedOutJobs(queue, videoJobs);
+    if (timedOut.requeuedIds.length) {
+      queue = timedOut.queue;
+      videoJobs = timedOut.jobs;
+      saveJobs(videoJobs);
+      for (const id of timedOut.requeuedIds) unmarkDispatched(id);
+      setBridgeStatus(`job nyangkut >15 menit dilempar ke worker lain: ${timedOut.requeuedIds.join(", ")}`);
     }
     // 1) dispatch job queued baru ke grup worker
     const localStatus = new Map(videoJobs.map((j) => [j.id, j.status]));

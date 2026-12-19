@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { applyQueueResets, GitHubPutConflictError, GitHubQueueClient, isQueueReset, markQueueDispatched, mergeLocalIntoQueue, parseQueue, pendingDispatch, textToB64 } from "./bridge.ts";
+import { applyQueueResets, CLAIM_TIMEOUT_MS, GitHubPutConflictError, GitHubQueueClient, isQueueReset, markQueueDispatched, mergeLocalIntoQueue, parseQueue, pendingDispatch, requeueTimedOutJobs, textToB64 } from "./bridge.ts";
 const job = (id, status, extra = {}) => ({ v: 1, kind: "video_job", id, niche: "gelang",
   product: id, still: "", prompt: "p", rules: [], status, assignee: null, attempts: [],
   resultFile: null, telegramMessageId: null, createdAtMs: 1, updatedAtMs: 1,
@@ -183,5 +183,44 @@ assert.deepEqual(applyQueueResets(qReset, [], new Set(["s"])).resetIds, ["s"]);
   await c.putBinary("results/a.mp4", new Uint8Array([1, 2, 3]), "hasil a");
   assert.equal(puts, 2);
   assert.equal(gets, 2);
+}
+// batas waktu claimed: worker diam >15 menit -> antre lagi, attempts
+// mencatat worker lama, boleh dispatch ke worker lain setelah unmark.
+{
+  const now = 10_000_000;
+  const qStuck = { v: 1, jobs: [
+    job("stuck", "claimed", { assignee: "w1", attempts: ["w1"],
+      dispatchedAtMs: now - CLAIM_TIMEOUT_MS - 1, updatedAtMs: now - CLAIM_TIMEOUT_MS }),
+    job("fresh", "claimed", { assignee: "w2", attempts: ["w2"],
+      dispatchedAtMs: now - 60_000, updatedAtMs: now - 60_000 }),
+    job("done-local", "claimed", { assignee: "w3", attempts: ["w3"],
+      dispatchedAtMs: now - CLAIM_TIMEOUT_MS - 1 }),
+    job("uploaded", "claimed", { assignee: "w4", attempts: ["w4"],
+      dispatchedAtMs: now - CLAIM_TIMEOUT_MS - 1, resultFile: "results/uploaded.mp4" }),
+  ] };
+  const localStuck = [
+    job("stuck", "claimed", { assignee: "w1", attempts: ["w1"] }),
+    job("done-local", "done", { assignee: "w3", resultFile: "https://x/v.mp4" }),
+  ];
+  const timed = requeueTimedOutJobs(qStuck, localStuck, now);
+  assert.deepEqual(timed.requeuedIds, ["stuck"]); // fresh/done/uploaded tidak disentuh
+  const stuck = timed.queue.jobs.find((j) => j.id === "stuck");
+  assert.equal(stuck.status, "queued");
+  assert.equal(stuck.assignee, null);
+  assert.equal(stuck.dispatchedAtMs, null);
+  assert.deepEqual(stuck.attempts, ["w1"]); // rotasi melewati w1
+  assert.equal(timed.jobs.find((j) => j.id === "stuck").status, "queued");
+  assert.equal(timed.jobs.find((j) => j.id === "done-local").status, "done");
+  // sesudah unmark, job nyangkut masuk pending dispatch lagi
+  assert.deepEqual(pendingDispatch(timed.queue,
+    new Map(timed.jobs.map((j) => [j.id, j.status])), new Set())
+    .map((j) => j.id), ["stuck"]);
+  // merge akhir tick tidak menulis balik claimed lama untuk job ter-requeue
+  const mTimed = mergeLocalIntoQueue(timed.queue, timed.jobs);
+  assert.equal(mTimed.queue.jobs.find((j) => j.id === "stuck").status, "queued");
+  assert.equal(mTimed.queue.jobs.find((j) => j.id === "stuck").dispatchedAtMs, null);
+  // belum lewat batas: tidak ada yang berubah
+  assert.deepEqual(requeueTimedOutJobs(qStuck, localStuck,
+    now - CLAIM_TIMEOUT_MS).requeuedIds, []);
 }
 console.log("bridge.test OK");

@@ -143,6 +143,56 @@ export function applyQueueResets(
   return { jobs, resetIds };
 }
 
+/**
+ * Batas waktu job claimed tanpa hasil: worker yang diam (tidak membalas
+ * done/limit/fail) tidak boleh menahan job selamanya. 15 menit memberi
+ * ruang worker yang memegang 2 job berurutan (generate satu video <10
+ * menit), tapi job yang benar-benar nyangkut dilempar ke worker lain.
+ */
+export const CLAIM_TIMEOUT_MS = 15 * 60_000;
+
+/**
+ * Antrekan ulang job claimed yang melewati batas waktu tanpa hasil.
+ * attempts tetap mencatat worker lama supaya rotasi memilih worker lain;
+ * pemanggil wajib unmarkDispatched(id) untuk tiap id yang ter-requeue.
+ * Job yang lokalnya sudah done/delivered/failed atau hasil results/-nya
+ * sudah terupload TIDAK disentuh (hasilnya tinggal diintake, bukan
+ * generate ulang). Balasan done worker lama yang datang belakangan tetap
+ * diterima scan REPLY, jadi tidak ada video jadi yang terbuang.
+ */
+export function requeueTimedOutJobs(
+  queue: QueueFile,
+  local: VideoJob[],
+  nowMs = Date.now(),
+  timeoutMs = CLAIM_TIMEOUT_MS,
+): { queue: QueueFile; jobs: VideoJob[]; requeuedIds: string[] } {
+  const localById = new Map(local.map((j) => [j.id, j]));
+  const requeuedIds: string[] = [];
+  const jobs = queue.jobs.map((q) => {
+    const l = localById.get(q.id);
+    const localDone = l && (l.status === "done" || l.status === "delivered"
+      || l.status === "failed");
+    if (q.status !== "claimed" || !q.dispatchedAtMs
+      || nowMs - q.dispatchedAtMs <= timeoutMs
+      || localDone || q.resultFile?.startsWith("results/")) return q;
+    requeuedIds.push(q.id);
+    const attempts = q.assignee && !q.attempts.includes(q.assignee)
+      ? [...q.attempts, q.assignee] : [...q.attempts];
+    return { ...q, status: "queued" as const, assignee: null,
+      dispatchedAtMs: null, attempts, updatedAtMs: nowMs };
+  });
+  if (!requeuedIds.length) return { queue, jobs: local, requeuedIds };
+  const requeuedSet = new Set(requeuedIds);
+  const queueById = new Map(jobs.map((q) => [q.id, q]));
+  const localJobs = local.map((j) => {
+    if (!requeuedSet.has(j.id)) return j;
+    const q = queueById.get(j.id)!;
+    return { ...j, status: "queued" as const, assignee: null,
+      attempts: [...q.attempts], updatedAtMs: nowMs };
+  });
+  return { queue: { v: 1, jobs }, jobs: localJobs, requeuedIds };
+}
+
 /** Tandai job sudah terkirim ke worker: status claimed + dispatchedAtMs. */
 export function markQueueDispatched(
   queue: QueueFile, id: string, workerUuid: string, still: string, nowMs = Date.now(),
