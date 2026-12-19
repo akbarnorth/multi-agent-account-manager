@@ -74,8 +74,8 @@
     "10s",
     "no-voice"
    ],
-   "status": "queued",
-   "assignee": null,
+   "status": "claimed",
+   "assignee": "4d567873-18ba-4c15-9963-80a4bf63310c",
    "attempts": [
     "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4",
     "16a9ba6b-5084-4ac5-a183-078ce7d925fe",
@@ -84,8 +84,8 @@
    "resultFile": null,
    "telegramMessageId": null,
    "createdAtMs": 1797602787924,
-   "updatedAtMs": 1797647535115,
-   "dispatchedAtMs": null
+   "updatedAtMs": 1797647673077,
+   "dispatchedAtMs": 1797647673077
   },
   {
    "v": 1,
@@ -101,8 +101,8 @@
     "10s",
     "no-voice"
    ],
-   "status": "claimed",
-   "assignee": "16a9ba6b-5084-4ac5-a183-078ce7d925fe",
+   "status": "queued",
+   "assignee": null,
    "attempts": [
     "30f4bf9e-37cc-45b7-ba3a-d536772ba6e4",
     "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4",
@@ -111,8 +111,8 @@
    "resultFile": null,
    "telegramMessageId": null,
    "createdAtMs": 1797602788048,
-   "updatedAtMs": 1797645228125,
-   "dispatchedAtMs": 1797645228125
+   "updatedAtMs": 1797647668635,
+   "dispatchedAtMs": null
   },
   {
    "v": 1,
@@ -155,8 +155,8 @@
     "10s",
     "no-voice"
    ],
-   "status": "claimed",
-   "assignee": "a4dd61b9-c181-4c71-b85b-aebbc43ed321",
+   "status": "queued",
+   "assignee": null,
    "attempts": [
     "6e22cb6f-2301-4cd2-a642-568446df02b6",
     "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4",
@@ -165,8 +165,8 @@
    "resultFile": null,
    "telegramMessageId": null,
    "createdAtMs": 1797602788261,
-   "updatedAtMs": 1797645368658,
-   "dispatchedAtMs": 1797645368658
+   "updatedAtMs": 1797647668635,
+   "dispatchedAtMs": null
   },
   {
    "v": 1,
