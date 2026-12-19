@@ -159,7 +159,7 @@
    "id": "20261218-snack_kacang_pedas_manis",
    "niche": "snack",
    "product": "snack_kacang_pedas_manis",
-   "still": "",
+   "still": "https://raw.githubusercontent.com/akbarnorth/multi-agent-account-manager/main/queue/stills/20261218-snack_kacang_pedas_manis.jpg",
    "stillB64": "queue/stills/20261218-snack_kacang_pedas_manis.b64.txt",
    "prompt": "Buatkan video vertikal 9:16 durasi 10 detik dari foto still di field still: TANPA model/wajah/orang, hanya satu tangan memegang kemasan dari kiri bawah, tangan memiringkan kemasan pelan, kemasan terlihat penuh, kemasan sama di background meja kayu terang, JANGAN tambahkan label/logo/teks baru, tanpa suara/voice, tanpa teks overlay. Balas REPLY claim saat mulai, REPLY done + lampiran video saat selesai, REPLY limit kalau kena limit generate.",
    "rules": [
@@ -167,16 +167,16 @@
     "10s",
     "no-voice"
    ],
-   "status": "queued",
-   "assignee": null,
+   "status": "claimed",
+   "assignee": "f57b7c2d-f74b-419d-ab05-f4b8fe8cf532",
    "attempts": [
     "d5357ba3-556b-4348-b2f8-0d75dbae9f38"
    ],
    "resultFile": null,
    "telegramMessageId": null,
    "createdAtMs": 1797602788353,
-   "updatedAtMs": 1797644077679,
-   "dispatchedAtMs": null
+   "updatedAtMs": 1797644500101,
+   "dispatchedAtMs": 1797644500101
   },
   {
    "v": 1,
