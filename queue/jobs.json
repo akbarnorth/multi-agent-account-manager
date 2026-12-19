@@ -116,16 +116,16 @@
     "10s",
     "no-voice"
    ],
-   "status": "queued",
-   "assignee": null,
+   "status": "claimed",
+   "assignee": "d39a7f2e-bf2c-4367-8c45-4a46c7cf5eb4",
    "attempts": [
     "bf2f6959-daa4-45fc-b457-fa29966957f3"
    ],
    "resultFile": null,
    "telegramMessageId": null,
    "createdAtMs": 1797602788155,
-   "updatedAtMs": 1797644077679,
-   "dispatchedAtMs": null
+   "updatedAtMs": 1797644260960,
+   "dispatchedAtMs": 1797644260960
   },
   {
    "v": 1,
