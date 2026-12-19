@@ -15,6 +15,30 @@
 import type { AccountRecord } from "../types.ts";
 import type { VideoJob } from "./protocol.ts";
 
+/**
+ * Akun yang TIDAK PERNAH boleh jadi worker: koordinator/Muse utama.
+ * Kuota generate-nya yang habis adalah alasan job dilempar ke worker,
+ * jadi menugaskan job balik ke dia membuat job nyangkut di claimed
+ * (terjadi 19 Des 2026: timeout failover melempar job ke koordinator).
+ * Daftar ini selalu berlaku; pemanggil boleh menambah lewat
+ * PickWorkerOptions.excludedUuids (tersimpan di konfigurasi bridge),
+ * tapi tidak bisa menghapus default ini.
+ */
+export const DEFAULT_EXCLUDED_WORKER_IDS: readonly string[] = [
+  "f57b7c2d-f74b-419d-ab05-f4b8fe8cf532",
+];
+
+/** Normalisasi daftar id worker terlarang dari storage/input panel. */
+export function parseExcludedWorkerIds(raw: unknown): string[] {
+  const ids = new Set<string>(DEFAULT_EXCLUDED_WORKER_IDS);
+  const list = Array.isArray(raw) ? raw
+    : typeof raw === "string" ? raw.split(/[\s,;]+/) : [];
+  for (const item of list) {
+    if (typeof item === "string" && item.trim()) ids.add(item.trim());
+  }
+  return [...ids];
+}
+
 export interface WorkerCandidate {
   uuid: string;
   alias: string;
@@ -103,6 +127,8 @@ export interface PickWorkerOptions {
   jobs?: VideoJob[];
   /** State rotasi persisten (least-recently-assigned + round-robin). */
   rotation?: RotationState;
+  /** Id worker tambahan yang dilarang ditugaskan (di luar default koordinator). */
+  excludedUuids?: Iterable<string>;
 }
 
 /**
@@ -120,11 +146,16 @@ export function pickWorker(
 ): WorkerCandidate | null {
   const inFlight = options.jobs ? inFlightCounts(options.jobs) : new Map<string, number>();
   const rotation = options.rotation ?? emptyRotation();
+  const excluded = new Set<string>([
+    ...DEFAULT_EXCLUDED_WORKER_IDS,
+    ...(options.excludedUuids ?? []),
+  ]);
   const eligible = candidates
     .map((candidate, index) => ({ candidate, index }))
     .filter(
       ({ candidate: c }) =>
         c.authOk &&
+        !excluded.has(c.uuid) &&
         c.uuid !== excludeUuid &&
         !job.attempts.includes(c.uuid) &&
         (c.quotaUsedPercent === null || c.quotaUsedPercent < 100),

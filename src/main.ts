@@ -12,6 +12,7 @@ import {
 import type { VideoJob } from "./video-jobs/protocol";
 import { applyQueueResets, GitHubQueueClient, loadBridgeConfig, loadDispatchedIds, markDispatched, markQueueDispatched, mergeLocalIntoQueue, parseQueue, pendingDispatch, requeueTimedOutJobs, saveBridgeConfig, unmarkDispatched } from "./video-jobs/bridge";
 import { collectGalleryVideos } from "./video-jobs/gallery";
+import { parseExcludedWorkerIds } from "./video-jobs/select";
 import "./styles.css";
 import type {
   AccountKey,
@@ -1146,6 +1147,7 @@ async function bridgeTick(): Promise<void> {
       const res = await dispatchJobToGroup(invoke, snapshot, cfg.groupId,
         { ...job, still: stillRef },
         { jobs: [...queue.jobs, ...videoJobs],
+          excludedWorkerIds: cfg.excludedWorkerIds,
           attachments: stillAttachment ? [stillAttachment] : undefined });
       if (res) {
         videoJobs = [...videoJobs.filter((j) => j.id !== job.id), res.job];
@@ -1236,6 +1238,7 @@ function mountBridgePanel(): void {
     `<input id="vb-token" type="password" placeholder="Token GitHub (fine-grained, repo ini saja)" style="width:100%;margin:4px 0">` +
     `<input id="vb-repo" placeholder="owner/repo" value="${cfg?.repo ?? "akbarnorth/multi-agent-account-manager"}" style="width:100%;margin:4px 0">` +
     `<select id="vb-group" style="width:100%;margin:4px 0"></select>` +
+    `<input id="vb-excluded" placeholder="ID akun terlarang jadi worker (pisah koma)" value="${parseExcludedWorkerIds(cfg?.excludedWorkerIds).join(",")}" style="width:100%;margin:4px 0" title="Akun koordinator/Muse utama selalu terlarang; tambah ID lain di sini bila perlu">` +
     `<button id="vb-save" style="width:100%">Simpan & aktifkan</button>` +
     `<button id="vb-gallery" style="width:100%;margin-top:6px">🎬 Galeri Hasil Video</button>`;
   document.body.appendChild(panel);
@@ -1259,7 +1262,9 @@ function mountBridgePanel(): void {
     const repo = panel.querySelector<HTMLInputElement>("#vb-repo")!.value.trim();
     const groupId = select.value;
     if (!token || !repo || !groupId) { alert("Isi token, repo, dan pilih grup dulu"); return; }
-    saveBridgeConfig({ token, repo, groupId });
+    const excludedWorkerIds = panel.querySelector<HTMLInputElement>("#vb-excluded")!.value
+      .split(/[\s,;]+/).map((v) => v.trim()).filter(Boolean);
+    saveBridgeConfig({ token, repo, groupId, excludedWorkerIds });
     if (!loadBridgeConfig()) { setBridgeStatus("ERROR: konfigurasi gagal tersimpan"); return; }
     setBridgeStatus("tersimpan, menghubungi GitHub…");
     void bridgeTick();

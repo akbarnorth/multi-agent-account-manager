@@ -6,6 +6,7 @@
 // kompres, kirim Telegram, tandai delivered. User tidak relay apa pun
 // setelah sekali paste token di pengaturan aplikasi.
 import type { VideoJob } from "./protocol.ts";
+import { parseExcludedWorkerIds } from "./select.ts";
 
 export interface BridgeConfig {
   token: string; // fine-grained PAT, hanya repo ini, contents RW. Lokal saja.
@@ -13,6 +14,12 @@ export interface BridgeConfig {
   groupId: string; // grup "Tim Video Affiliate"
   branch?: string;
   pollMs?: number;
+  /**
+   * Id akun yang tidak boleh ditugaskan job (koordinator/Muse utama +
+   * tambahan dari panel). Dipersistenkan di localStorage bersama config;
+   * config lama tanpa field ini otomatis mendapat default koordinator.
+   */
+  excludedWorkerIds?: string[];
 }
 
 export interface QueueFile {
@@ -29,12 +36,15 @@ export function loadBridgeConfig(): BridgeConfig | null {
   try {
     const raw = localStorage.getItem(CFG_KEY);
     const cfg = raw ? (JSON.parse(raw) as BridgeConfig) : null;
-    return cfg?.token && cfg?.repo && cfg?.groupId ? cfg : null;
+    if (!cfg?.token || !cfg?.repo || !cfg?.groupId) return null;
+    return { ...cfg, excludedWorkerIds: parseExcludedWorkerIds(cfg.excludedWorkerIds) };
   } catch { return null; }
 }
 export function saveBridgeConfig(cfg: BridgeConfig | null): void {
   try {
-    if (cfg) localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+    if (cfg) localStorage.setItem(CFG_KEY, JSON.stringify({
+      ...cfg, excludedWorkerIds: parseExcludedWorkerIds(cfg.excludedWorkerIds),
+    }));
     else localStorage.removeItem(CFG_KEY);
   } catch { /* abaikan */ }
 }

@@ -4,8 +4,10 @@
 import assert from "node:assert";
 import { makeJob } from "./protocol.ts";
 import {
+  DEFAULT_EXCLUDED_WORKER_IDS,
   emptyRotation,
   inFlightCounts,
+  parseExcludedWorkerIds,
   parseRotation,
   pickWorker,
   recordAssignment,
@@ -105,6 +107,29 @@ const job = (id) => makeJob({
   assert.equal(parsed.seq, 7);
   assert.deepEqual(parsed.lastAssignedSeq, { w1: 7 });
   assert.equal(parsed.lastAssignedUuid, "w1");
+}
+
+// 7) Koordinator/Muse utama TIDAK PERNAH ditugaskan, walau paling
+//    longgar kuotanya dan belum pernah mencoba; daftar tambahan dari
+//    konfigurasi bridge juga dilewati. Regresi 19 Des 2026: timeout
+//    failover melempar job balik ke koordinator yang kuotanya habis.
+{
+  const coordinator = DEFAULT_EXCLUDED_WORKER_IDS[0];
+  assert.equal(coordinator, "f57b7c2d-f74b-419d-ab05-f4b8fe8cf532");
+  const candidates = [cand(coordinator, 0), cand("worker", 99)];
+  assert.equal(pickWorker(job("k"), candidates).uuid, "worker");
+  assert.equal(pickWorker(job("k2"), [cand(coordinator, 0)]), null);
+  // Tambahan terlarang dari panel/config ikut dilewati.
+  const withExtra = [cand(coordinator, 0), cand("terlarang", 0), cand("worker", 99)];
+  assert.equal(
+    pickWorker(job("k3"), withExtra, undefined, { excludedUuids: ["terlarang"] }).uuid,
+    "worker",
+  );
+  // Normalisasi storage/input: default selalu ada, duplikat/kosong dibuang,
+  // config lama tanpa field tetap mendapat default koordinator.
+  assert.deepEqual(parseExcludedWorkerIds(undefined), [coordinator]);
+  assert.deepEqual(parseExcludedWorkerIds([coordinator, " x ", "", "x"]), [coordinator, "x"]);
+  assert.deepEqual(parseExcludedWorkerIds("a, b;c"), [coordinator, "a", "b", "c"]);
 }
 
 console.log("select.test: semua lolos");

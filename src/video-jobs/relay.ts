@@ -95,6 +95,8 @@ export interface DispatchOptions {
   jobs?: VideoJob[];
   /** State rotasi bersama; default dimuat dari localStorage. */
   rotation?: RotationState;
+  /** Id worker terlarang tambahan (tersimpan di konfigurasi bridge). */
+  excludedWorkerIds?: Iterable<string>;
   /**
    * Foto still job, dilampirkan ke pesan JOB (base64). Worker menerima
    * foto asli di chat-nya; tanpa ini worker hanya melihat URL dan akan
@@ -123,6 +125,7 @@ export async function dispatchJobToGroup(
   const worker = pickWorker(job, candidates, undefined, {
     jobs: options.jobs,
     rotation,
+    excludedUuids: options.excludedWorkerIds,
   });
   if (!worker) return null;
   const target: AccountKey = { providerId: "muse", uuid: worker.uuid };

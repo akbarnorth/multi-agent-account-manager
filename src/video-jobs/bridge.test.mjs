@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { applyQueueResets, CLAIM_TIMEOUT_MS, GitHubPutConflictError, GitHubQueueClient, isQueueReset, markQueueDispatched, mergeLocalIntoQueue, parseQueue, pendingDispatch, requeueTimedOutJobs, textToB64 } from "./bridge.ts";
+import { applyQueueResets, loadBridgeConfig, saveBridgeConfig, CLAIM_TIMEOUT_MS, GitHubPutConflictError, GitHubQueueClient, isQueueReset, markQueueDispatched, mergeLocalIntoQueue, parseQueue, pendingDispatch, requeueTimedOutJobs, textToB64 } from "./bridge.ts";
 const job = (id, status, extra = {}) => ({ v: 1, kind: "video_job", id, niche: "gelang",
   product: id, still: "", prompt: "p", rules: [], status, assignee: null, attempts: [],
   resultFile: null, telegramMessageId: null, createdAtMs: 1, updatedAtMs: 1,
@@ -222,5 +222,24 @@ assert.deepEqual(applyQueueResets(qReset, [], new Set(["s"])).resetIds, ["s"]);
   // belum lewat batas: tidak ada yang berubah
   assert.deepEqual(requeueTimedOutJobs(qStuck, localStuck,
     now - CLAIM_TIMEOUT_MS).requeuedIds, []);
+}
+// excludedWorkerIds persisten di config bridge: config lama tanpa field
+// otomatis melarang koordinator; tambahan panel ikut tersimpan.
+{
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, v),
+    removeItem: (k) => store.delete(k),
+  };
+  store.set("maam.videoBridge.v1", JSON.stringify(
+    { token: "t", repo: "o/r", groupId: "g" }));
+  assert.deepEqual(loadBridgeConfig().excludedWorkerIds,
+    ["f57b7c2d-f74b-419d-ab05-f4b8fe8cf532"]);
+  saveBridgeConfig({ token: "t", repo: "o/r", groupId: "g",
+    excludedWorkerIds: ["tambahan"] });
+  assert.deepEqual(loadBridgeConfig().excludedWorkerIds,
+    ["f57b7c2d-f74b-419d-ab05-f4b8fe8cf532", "tambahan"]);
+  delete globalThis.localStorage;
 }
 console.log("bridge.test OK");
